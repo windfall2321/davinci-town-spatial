@@ -29,7 +29,7 @@ class DavinciAnimationSystem : System() {
                 entry.pulseEntity.components[TransformComponent::class.java]?.setScaleVector(
                     Vector3(pulseScale, pulseScale, pulseScale),
                 )
-                if (curNode != null) {
+                if (curNode != null && entry.billboardLabel) {
                     val pos = entry.hitEntity.components[TransformComponent::class.java]?.position ?: Vector3(0f, 0f, 0f)
                     val yawDeg = Math.toDegrees(
                         atan2((curNode.posX - pos.x).toDouble(), (curNode.posZ - pos.z).toDouble()),

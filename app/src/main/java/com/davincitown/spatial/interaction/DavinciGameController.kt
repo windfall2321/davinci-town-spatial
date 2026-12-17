@@ -102,6 +102,7 @@ class DavinciGameController(
         if (activeRuntime == null) {
             scope.launch {
                 sharedResources.preloadPaintingBitmaps()
+                sharedResources.preloadGlbModels()
                 if (activeRuntime == null && worldRoot != null) {
                     previewPrologueBackdrop()
                 }
@@ -133,6 +134,7 @@ class DavinciGameController(
         switchJob = scope.launch {
             yield()
             sharedResources.preloadPaintingBitmaps()
+            sharedResources.preloadGlbModels()
             cancelPendingTasks()
             chapterClueIds.clear()
 
@@ -372,7 +374,14 @@ class DavinciGameController(
 
     private fun applyWorldRootForNode(posX: Float, posZ: Float, lookX: Float, lookZ: Float, liftY: Float) {
         val root = worldRoot ?: return
-        val inv = DavinciCatalog.computeInverseWorldRootTransform(posX, posZ, lookX, lookZ, liftY, extraYawDeg)
+        val (clampedX, clampedZ) = when (activeRuntime?.chapterIndex) {
+            2 -> posX.coerceIn(-8.0f, 8.0f) to posZ.coerceIn(-9.5f, 13.8f)
+            3 -> posX.coerceIn(-8.0f, 8.0f) to posZ.coerceIn(-10.0f, 10.0f)
+            4 -> posX.coerceIn(-8.0f, 8.0f) to posZ.coerceIn(-13.8f, 11.8f)
+            else -> posX to posZ
+        }
+        val clampedLiftY = liftY.coerceAtLeast(0f)
+        val inv = DavinciCatalog.computeInverseWorldRootTransform(clampedX, clampedZ, lookX, lookZ, clampedLiftY, extraYawDeg)
         root.components[TransformComponent::class.java]?.apply {
             setPosition(Vector3(inv.posX, inv.posY, inv.posZ))
             setEulerAngles(EulerAngles(0f, inv.yawDeg, 0f))

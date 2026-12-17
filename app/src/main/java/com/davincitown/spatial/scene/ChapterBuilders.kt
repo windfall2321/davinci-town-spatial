@@ -197,10 +197,9 @@ object ChapterBuilders {
             val meta = DavinciCatalog.PAINTINGS[key]!!
             val ph = 1.7f
             val pw = ph * meta.aspect
-            h.box(0.1f, ph + 0.3f, pw + 0.3f, OAK, 22.8f, 2.5f, z)
-            h.plane(pw, ph, h.loadPaintingMaterial(key, "#E8E2D6"), 22.74f, 2.5f, z, rotDegY = -90f)
-            val c = h.plane(pw + 0.3f, ph + 0.3f, h.pbr("#B9B2A4", 1f, doubleSided = true), 22.64f, 2.5f, z, rotDegY = -90f)
-            cloths.add(Triple(c, pw + 0.3f, ph + 0.3f))
+            h.addFramedPainting(key, pw, ph, 22.78f, 2.5f, z, rotDegY = -90f)
+            val c = h.plane(pw + 0.36f, ph + 0.36f, h.pbr("#B9B2A4", 1f, doubleSided = true), 22.62f, 2.5f, z, rotDegY = -90f)
+            cloths.add(Triple(c, pw + 0.36f, ph + 0.36f))
         }
 
         // Manuscript desk
@@ -385,8 +384,7 @@ object ChapterBuilders {
         val gi = DavinciCatalog.PAINTINGS["ginevra"]!!
         val gh = 1.6f
         val gw = gh * gi.aspect
-        h.box(gw + 0.3f, gh + 0.3f, 0.1f, OAK, 0f, 2.2f, -11.1f)
-        h.plane(gw, gh, h.loadPaintingMaterial("ginevra", "#E8E2D6"), 0f, 2.2f, -11.03f)
+        val ginevraFrame = h.addFramedPainting("ginevra", gw, gh, 0f, 2.2f, -11.08f, rotDegY = 0f)
 
         // Fountain
         h.cylinder(1.65f, 0.5f, "#CDC2A8", 0f, 0.3f, 0f)
@@ -450,7 +448,18 @@ object ChapterBuilders {
         h.addHotspot("crank", "转动曲柄", 9.95f, 2.5f, 4.62f, 0.75f)
         h.addHotspot("reflect", "水里的树", 15.4f, 0.35f, -5f, 1.2f)
         h.addHotspot("cloth", "桥上的布条", 11f, 1.0f, -1.2f, 0.6f)
-        h.addHotspot("art", "墙上的画", 0f, 2.2f, -10.6f, 1.2f)
+        h.addHotspot(
+            id = "art",
+            label = "墙上的画",
+            x = 0f,
+            y = -0.20f,
+            z = 0.20f,
+            radius = 1.2f,
+            parent = ginevraFrame,
+            labelOffsetY = 1.25f,
+            billboardLabel = false,
+            entityName = "Clue_Marker_ginevra",
+        )
 
         val nodes = listOf(
             TeleportNode("A", 0f, 9f, 0f, 0f, 2.5f, 6f, label = "庭院喷泉"),
@@ -557,13 +566,20 @@ object ChapterBuilders {
         val rk = "#8A7A66"
         val ms = "#6A6B45"
 
-        h.box(18f, 0.3f, 26f, "#8F8570", 0f, -0.15f, 2f)
-        h.box(0.6f, 9f, 50f, rk, -9f, 3.5f, -8f)
-        h.box(0.6f, 9f, 50f, rk, 9f, 3.5f, -8f)
-        h.box(19f, 0.6f, 50f, "#6E6354", 0f, 7.3f, -8f)
-        h.box(19f, 9f, 0.6f, "#6E6354", 0f, 3.5f, 15f)
-        h.plane(19f, 34f, h.pbr("#6F8F9A", 0.2f, 0.92f, true), 0f, 0.05f, -25f, rotDegX = -90f)
-        h.plane(5f, 4f, h.unlit("#F1E2C2", doubleSided = true), 0f, 3f, -41f)
+        // Fully enclosed cave room: stone floor, underwater basin, continuous side walls, ceiling, back & far exit walls
+        h.box(18.6f, 0.3f, 26f, "#8F8570", 0f, -0.15f, 2f)
+        h.box(19.2f, 0.4f, 36f, "#51656E", 0f, -0.35f, -26f)
+        h.box(0.8f, 9f, 62f, rk, -9.2f, 3.5f, -13f)
+        h.box(0.8f, 9f, 62f, rk, 9.2f, 3.5f, -13f)
+        h.box(19.6f, 0.8f, 62f, "#6E6354", 0f, 7.4f, -13f)
+        h.box(19.6f, 9f, 0.8f, "#6E6354", 0f, 3.5f, 15.2f)
+        // Far rock wall framing the glowing cave exit at Z = -42f (zero void leak)
+        h.box(7.2f, 9f, 0.8f, rk, -6.0f, 3.5f, -42f)
+        h.box(7.2f, 9f, 0.8f, rk, 6.0f, 3.5f, -42f)
+        h.box(5.6f, 3.2f, 0.8f, rk, 0f, 6.2f, -42f)
+        h.box(5.6f, 1.4f, 0.8f, rk, 0f, 0.3f, -42f)
+        h.plane(18.4f, 34f, h.pbr("#6F8F9A", 0.2f, 0.92f, true), 0f, 0.05f, -25f, rotDegX = -90f)
+        h.plane(5f, 4f, h.unlit("#F1E2C2", doubleSided = true), 0f, 3f, -41.4f)
         Entity().apply {
             components.set(PointLightComponent(Color4(0.95f, 0.89f, 0.76f, 1f), 1.2f, 40f))
             components[TransformComponent::class.java]?.setPosition(Vector3(0f, 3f, -30f))
@@ -616,12 +632,11 @@ object ChapterBuilders {
             h.sphere(0.35f, ms, -7f + k * 1.3f, 0.15f, 3f - k * 1.1f, scaleY = 0.4f)
         }
 
-        // Virgin of the Rocks painting
+        // Virgin of the Rocks painting (S02 arched frame)
         val ri = DavinciCatalog.PAINTINGS["rocks"]!!
         val rh = 2f
         val rw = rh * ri.aspect
-        h.box(0.1f, rh + 0.3f, rw + 0.3f, OAK, 8.6f, 2f, -2f)
-        h.plane(rw, rh, h.loadPaintingMaterial("rocks"), 8.54f, 2f, -2f, rotDegY = -90f)
+        val rocksFrame = h.addFramedPainting("rocks", rw, rh, 8.6f, 2.1f, -2f, rotDegY = -90f, tintHex = "#FFFFFF")
 
         val cecco = h.addCecco(1.8f, 8f)
         Entity().apply {
@@ -633,7 +648,18 @@ object ChapterBuilders {
         val cartHot = h.addHotspot("cart", "推一推小车", 0f, 1.5f, 3.3f, 0.9f)
         h.addHotspot("diver", "潜水装置", -5f, 1.5f, -9.3f, 1.0f)
         h.addHotspot("bag", "水仙丛里的布袋", 4.7f, 0.45f, -7.9f, 0.75f)
-        h.addHotspot("art", "岩壁上的画", 8.4f, 2f, -2f, 1.3f)
+        h.addHotspot(
+            id = "art",
+            label = "岩壁上的画",
+            x = 0f,
+            y = -0.20f,
+            z = 0.22f,
+            radius = 1.3f,
+            parent = rocksFrame,
+            labelOffsetY = 1.35f,
+            billboardLabel = false,
+            entityName = "Clue_Marker_rocks",
+        )
 
         val nodes = listOf(
             TeleportNode("A", 0f, 11f, 0f, 0f, 1.8f, 8f, label = "洞口"),
@@ -749,30 +775,89 @@ object ChapterBuilders {
         h.box(0.14f, 3.8f, 0.12f, OAK, 8.7f, 3.3f, -3f)
         h.box(0.14f, 0.12f, 4.8f, OAK, 8.7f, 3.3f, -3f)
 
-        // Easel & Mona Lisa
-        val ea = h.group(0f, 0f, -6f)
-        listOf(-0.9f, 0.9f).forEach { x -> h.box(0.1f, 3.2f, 0.1f, OAK, x, 1.6f, 0f, ea) }
-        h.box(2f, 0.1f, 0.1f, OAK, 0f, 0.7f, 0.2f, ea)
-        h.box(0.1f, 2.6f, 0.1f, OAK, 0f, 1.3f, -0.5f, ea, rotDegX = 12f)
-        val mi = DavinciCatalog.PAINTINGS["mona"]!!
-        val mh = 2f
-        val mw = mh * mi.aspect
-        h.plane(mw, mh, h.loadPaintingMaterial("mona", "#E8E2D6"), 0f, 2.1f, 0.07f, ea)
-        h.box(mw, 0.85f, 0.02f, "#A9957A", 0f, 1.52f, 0.09f, ea)
-        val pl = h.group(0f, 1.95f, 0.12f, ea)
-        val coverCloth = h.box(mw + 0.1f, 0.95f, 0.03f, "#D6CCB4", 0f, -0.47f, 0f, pl)
-        val glazeLayers = listOf("#6F5A3A", "#8C7A55", "#B09A6E", "#C8B48A").mapIndexed { i, hex ->
-            h.box(0.5f, 0.03f, 0.03f, hex, 0.45f, 1.12f + i * 0.03f, 0.12f, ea).apply { enabled = false }
+        // Easel (S03 GLB) structured hierarchy:
+        // Easel -> Easel_Frame (wooden support) & Canvas_Board -> Painting_Texture + Clue_Marker
+        val easelRoot = h.group(0f, 0f, -6f).apply { setName("Easel") }
+        val easelScale = 2.8f
+        val easelFrame = h.addGlbProp(
+            "S03",
+            x = 0f,
+            y = 0.5f * easelScale,
+            z = 0f,
+            scaleX = easelScale,
+            scaleY = easelScale,
+            scaleZ = easelScale,
+            rotDegY = -90f,
+            parent = easelRoot,
+        )?.apply { setName("Easel_Frame") }
+        if (easelFrame == null) {
+            val fallbackFrame = h.group(0f, 0f, 0f, easelRoot).apply { setName("Easel_Frame") }
+            listOf(-0.6f, 0.6f).forEach { x -> h.box(0.08f, 2.8f, 0.08f, OAK, x, 1.4f, 0f, fallbackFrame) }
+            h.box(1.2f, 0.08f, 0.14f, OAK, 0f, 1.50f, 0.22f, fallbackFrame)
+            h.box(0.08f, 2.4f, 0.08f, OAK, 0f, 1.2f, -0.45f, fallbackFrame, rotDegX = 12f)
         }
 
-        // Desk & mirrored notebook
+        // Canvas_Board resting squarely on the S03 shelf ledge (y=1.55m) and leaning parallel to the mast (-8.33 deg)
+        val easelTiltDeg = 8.33f
+        val boardW = 1.06f
+        val boardH = 1.44f
+        val boardDepth = 0.036f
+        val shelfTopY = 0.5f * easelScale + 0.0535f * easelScale // 1.550m
+        val boardCenterY = shelfTopY + (boardH / 2f) * cos(Math.toRadians(easelTiltDeg.toDouble())).toFloat()
+        val boardCenterZ = 0.305f
+        val canvasBoard = h.group(0f, boardCenterY, boardCenterZ, easelRoot).apply {
+            setName("Canvas_Board")
+            components[TransformComponent::class.java]?.setEulerAngles(EulerAngles(-easelTiltDeg, 0f, 0f))
+        }
+        // Wooden-backed linen canvas board (supports the oil painting cleanly from behind)
+        h.box(boardW, boardH, boardDepth, "#5E4632", 0f, 0f, 0f, canvasBoard)
+
+        // Painting_Texture: exact mona.jpg aspect ratio (437x640 = 0.6828), Contain-fitted & centered on Canvas_Board
+        val paintingAspect = 437f / 640f
+        val innerW = boardW - 0.10f
+        val innerH = boardH - 0.10f
+        val (paintW, paintH) = if (paintingAspect > innerW / innerH) {
+            innerW to (innerW / paintingAspect)
+        } else {
+            (innerH * paintingAspect) to innerH
+        }
+        val paintZ = boardDepth / 2f + 0.008f // 8mm in front of Canvas_Board: zero Z-fighting, flush mount
+        h.plane(
+            paintW,
+            paintH,
+            h.loadPaintingMaterial("mona", "#FFFFFF"),
+            0f,
+            0f,
+            paintZ,
+            canvasBoard,
+        ).apply { setName("Painting_Texture") }
+
+        // Subtle translucent linen drape over lower edge (preserves full visibility of the painting & lift interaction)
+        val pl = h.group(0f, -paintH * 0.25f, paintZ + 0.006f, canvasBoard)
+        val coverCloth = h.plane(
+            paintW + 0.02f,
+            paintH * 0.26f,
+            h.pbr("#E2D9C8", roughness = 0.95f, opacity = 0.22f, doubleSided = true),
+            0f,
+            -paintH * 0.12f,
+            0f,
+            pl,
+        )
+        val glazeLayers = listOf("#6F5A3A", "#8C7A55", "#B09A6E", "#C8B48A").mapIndexed { i, hex ->
+            h.box(0.28f, 0.022f, 0.012f, hex, paintW * 0.28f, -paintH * 0.36f + i * 0.026f, paintZ + 0.010f, canvasBoard)
+                .apply { enabled = false }
+        }
+
+        // Writing Desk S06 & mirrored notebook
         val dk = h.group(-5.5f, 0f, -5f)
-        h.box(2.2f, 0.12f, 1.2f, OAK, 0f, 1f, 0f, dk)
-        listOf(-1f, 1f).forEach { x -> h.box(0.1f, 1f, 1f, OAK, x, 0.5f, 0f, dk) }
+        if (h.addGlbProp("S06", 0f, 0.53f, 0f, 2.53f, 1.19f, 2.20f, rotDegY = -90f, parent = dk) == null) {
+            h.box(2.2f, 0.12f, 1.2f, OAK, 0f, 1f, 0f, dk)
+            listOf(-1f, 1f).forEach { x -> h.box(0.1f, 1f, 1f, OAK, x, 0.5f, 0f, dk) }
+        }
         val noteMirrorMat = h.createNoteMaterial(forward = false)
         val noteForwardMat = h.createNoteMaterial(forward = true)
-        val noteEntity = h.plane(1.2f, 0.89f, noteMirrorMat, 0f, 1.1f, 0f, dk, rotDegX = -68f)
-        h.cylinder(0.04f, 0.5f, "#2E2620", 0.8f, 1.2f, 0.3f, dk)
+        val noteEntity = h.plane(1.2f, 0.89f, noteMirrorMat, 0f, 1.12f, 0f, dk, rotDegX = -68f)
+        h.cylinder(0.04f, 0.5f, "#2E2620", 0.8f, 1.22f, 0.3f, dk)
 
         // Bronze mirror S14
         h.cylinder(0.5f, 0.05f, "#B58A6A", -8.6f, 1.3f, -1f, roughness = 0.3f, rotDegZ = 86f)
@@ -787,12 +872,16 @@ object ChapterBuilders {
         h.box(0.05f, 0.5f, 0.05f, OAK, 0f, 0.9f, -0.6f, cart)
         h.torus(0.56f, 0.06f, "#E3B964", 4f, 0.06f, -3f, rotDegX = 90f)
 
-        // Workbench & mortar
-        h.box(2.4f, 0.12f, 1.2f, OAK, 5f, 1f, -7.2f)
-        listOf(-1f, 1f).forEach { x -> h.box(0.1f, 1f, 1f, OAK, 5f + x, 0.5f, -7.2f) }
-        h.cylinder(0.22f, 0.2f, "#B9A98A", 4.5f, 1.16f, -7.2f)
-        listOf("#A9795E" to 5.1f, "#76794F" to 5.5f, "#9DB3C9" to 5.9f).forEach { (hex, x) ->
-            h.cylinder(0.11f, 0.22f, hex, x, 1.17f, -7.2f)
+        // Workbench S04 & Mortar/Pigments S05
+        if (h.addGlbProp("S04", 5f, 0.53f, -7.2f, 2.13f, 1.54f, 2.40f, rotDegY = -90f) == null) {
+            h.box(2.4f, 0.12f, 1.2f, OAK, 5f, 1f, -7.2f)
+            listOf(-1f, 1f).forEach { x -> h.box(0.1f, 1f, 1f, OAK, 5f + x, 0.5f, -7.2f) }
+        }
+        if (h.addGlbProp("S05", 5f, 1.38f, -7.2f, 0.95f, 0.95f, 0.95f, rotDegY = -90f) == null) {
+            h.cylinder(0.22f, 0.2f, "#B9A98A", 4.5f, 1.16f, -7.2f)
+            listOf("#A9795E" to 5.1f, "#76794F" to 5.5f, "#9DB3C9" to 5.9f).forEach { (hex, x) ->
+                h.cylinder(0.11f, 0.22f, hex, x, 1.17f, -7.2f)
+            }
         }
 
         // Gears M09
@@ -805,7 +894,19 @@ object ChapterBuilders {
         h.addHotspot("mirror", "拿起铜镜", -8.4f, 1.3f, -1f, 0.8f)
         h.addHotspot("note", "桌上的笔记", -5.5f, 1.25f, -5f, 0.8f)
         val cartHot = h.addHotspot("cart", "自走车", 4f, 1.2f, 3f, 0.9f)
-        h.addHotspot("easel", "盖着布的画", 0f, 1.5f, -5.8f, 1.1f)
+        // Clue_Marker as an independent child of Canvas_Board in local coordinates (flush in front of Painting_Texture)
+        h.addHotspot(
+            id = "easel",
+            label = "盖着布的画",
+            x = 0f,
+            y = -0.18f,
+            z = paintZ + 0.14f,
+            radius = 0.95f,
+            parent = canvasBoard,
+            labelOffsetY = 1.02f,
+            billboardLabel = false,
+            entityName = "Clue_Marker",
+        )
         h.addHotspot("gear", "齿轮组", -3.5f, 1.8f, 2f, 0.8f)
 
         val nodes = listOf(
@@ -946,12 +1047,11 @@ object ChapterBuilders {
         }
         h.box(16f, 0.02f, 5f, "#6B2E2A", 0f, 0.02f, -1f)
 
-        // Lady with an Ermine
+        // Lady with an Ermine (S01 frame)
         val ei = DavinciCatalog.PAINTINGS["ermine"]!!
         val eh = 2.6f
         val ew = eh * ei.aspect
-        h.box(ew + 0.3f, eh + 0.3f, 0.1f, OAK, 0f, 3.4f, -14.6f)
-        h.plane(ew, eh, h.loadPaintingMaterial("ermine", "#E8E2D6"), 0f, 3.4f, -14.52f)
+        h.addFramedPainting("ermine", ew, eh, 0f, 3.4f, -14.58f, rotDegY = 0f)
 
         // Silver Lyre M15
         val ly = h.group(-5f, 2f, -4f)
@@ -1016,11 +1116,13 @@ object ChapterBuilders {
             h.box(0.02f, 0.1f, 0.12f, "#2E2620", i * 0.9f + 0.28f, 1.2f + bh * 0.5f, j * 0.9f, ct)
         }
 
-        // Letter desk
+        // Letter desk S06
         val lt = h.group(5f, 0f, -9f)
-        h.box(2f, 0.12f, 1.2f, OAK, 0f, 1f, 0f, lt)
-        listOf(-0.9f, 0.9f).forEach { x -> h.box(0.1f, 1f, 1f, OAK, x, 0.5f, 0f, lt) }
-        h.plane(1.1f, 0.8f, h.createLetterMaterial(), 0f, 1.1f, 0f, lt, rotDegX = -74f)
+        if (h.addGlbProp("S06", 0f, 0.53f, 0f, 2.53f, 1.19f, 2.00f, rotDegY = -90f, parent = lt) == null) {
+            h.box(2f, 0.12f, 1.2f, OAK, 0f, 1f, 0f, lt)
+            listOf(-0.9f, 0.9f).forEach { x -> h.box(0.1f, 1f, 1f, OAK, x, 0.5f, 0f, lt) }
+        }
+        h.plane(1.1f, 0.8f, h.createLetterMaterial(), 0f, 1.12f, 0f, lt, rotDegX = -74f)
 
         val cecco = h.addCecco(2f, 8f)
         h.addHotspot("lyre", "马头银琴", -5f, 2f, -4f, 0.9f)
@@ -1131,8 +1233,7 @@ object ChapterBuilders {
             val meta = DavinciCatalog.PAINTINGS[key]!!
             val w = height * meta.aspect
             h.box(2.4f, 3f, 0.4f, "#A9A89A", x, 1.5f, z)
-            h.box(w + 0.2f, height + 0.2f, 0.08f, OAK, x, y, z + 0.22f)
-            h.plane(w, height, h.loadPaintingMaterial(key, "#E8E2D6"), x, y, z + 0.27f)
+            h.addFramedPainting(key, w, height, x, y, z + 0.24f, rotDegY = 0f)
         }
 
         h.cylinder(14f, 0.5f, "#A9A89A", 0f, -0.25f, 0f)
@@ -1357,11 +1458,10 @@ object ChapterBuilders {
             val pw = ph * meta.aspect
             val sd = if (i < 3) -1f else 1f
             val z = -5f + (i % 3) * 5f
-            h.box(0.1f, ph + 0.3f, pw + 0.3f, OAK, sd * 8.78f, 2.8f, z)
-            h.plane(pw, ph, h.loadPaintingMaterial(key, "#E8E2D6"), sd * 8.7f, 2.8f, z, rotDegY = -sd * 90f)
-            val cPos = Vector3(sd * 8.62f, 2.8f, z)
-            val c = h.plane(pw + 0.3f, ph + 0.3f, h.pbr("#B9B2A4", 1f, doubleSided = true), cPos.x, cPos.y, cPos.z, rotDegY = -sd * 90f)
-            cloths.add(FinaleCloth(c, cPos, pw + 0.3f, ph + 0.3f))
+            h.addFramedPainting(key, pw, ph, sd * 8.75f, 2.8f, z, rotDegY = -sd * 90f)
+            val cPos = Vector3(sd * 8.58f, 2.8f, z)
+            val c = h.plane(pw + 0.36f, ph + 0.36f, h.pbr("#B9B2A4", 1f, doubleSided = true), cPos.x, cPos.y, cPos.z, rotDegY = -sd * 90f)
+            cloths.add(FinaleCloth(c, cPos, pw + 0.36f, ph + 0.36f))
         }
 
         // M10 Wall Mechanism with 6 Discs

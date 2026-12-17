@@ -37,6 +37,7 @@ data class HotspotEntry(
     val hitEntity: Entity,
     val pulseEntity: Entity,
     val labelEntity: Entity,
+    val billboardLabel: Boolean = true,
 )
 
 data class TeleportRingEntry(
@@ -63,6 +64,32 @@ class SharedSceneResources(private val context: Context) {
     private val paintingTextures = mutableMapOf<String, TextureResource>()
     private val paintingMaterials = mutableMapOf<String, UnlitMaterial>()
     private val decodedBitmaps = mutableMapOf<String, Bitmap>()
+    private val glbTemplates = mutableMapOf<String, Entity>()
+
+    suspend fun preloadGlbModels() {
+        val modelAssets = mapOf(
+            "C01" to "asset://models/C01_cecco.glb",
+            "S01" to "asset://models/S01_frame_vertical.glb",
+            "S02" to "asset://models/S02_frame_arch.glb",
+            "S03" to "asset://models/S03_easel.glb",
+            "S04" to "asset://models/S04_workbench.glb",
+            "S05" to "asset://models/S05_mortar_pigments.glb",
+            "S06" to "asset://models/S06_writing_desk.glb",
+        )
+        modelAssets.forEach { (id, uri) ->
+            if (!glbTemplates.containsKey(id)) {
+                runCatching {
+                    Entity.loadSuspend(uriString = uri)
+                }.onSuccess { entity ->
+                    glbTemplates[id] = entity
+                }
+            }
+        }
+    }
+
+    fun cloneGlb(id: String): Entity? = glbTemplates[id]?.let { template ->
+        runCatching { template.clone() }.getOrNull()
+    }
 
     suspend fun preloadPaintingBitmaps() = withContext(Dispatchers.IO) {
         DavinciCatalog.PAINTINGS.forEach { (key, meta) ->
@@ -153,6 +180,8 @@ class SharedSceneResources(private val context: Context) {
         pbrCache.clear()
         unlitCache.values.forEach { runCatching { it.close() } }
         unlitCache.clear()
+        glbTemplates.values.forEach { runCatching { it.destroy(true) } }
+        glbTemplates.clear()
         runCatching { unitBox.close() }
         runCatching { unitSphere.close() }
         runCatching { unitCylinder.close() }
@@ -465,22 +494,147 @@ class SceneBuildHelper(
 
     fun addCecco(x: Float = 2f, z: Float = 6f): Entity {
         val g = group(x, 0f, z)
-        cylinder(0.085f, 0.5f, "#7A6045", -0.12f, 0.25f, 0f, g)
-        cylinder(0.085f, 0.5f, "#7A6045", 0.12f, 0.25f, 0f, g)
-        cylinder(0.28f, 0.9f, "#66748A", 0f, 0.95f, 0f, g)
-        sphere(0.17f, "#B58A6A", 0f, 1.62f, 0f, g)
-        sphere(0.19f, "#8A6A4A", 0f, 1.68f, 0f, g, scaleY = 0.65f)
-        sphere(0.19f, "#5A4030", 0f, 1.58f, -0.05f, g)
+        val ceccoModel = shared.cloneGlb("C01")
+        if (ceccoModel != null) {
+            // C01_cecco.glb raw bounds: X=0.40 (depth), Y=1.00 (height, centered at 0), Z=0.816 (width)
+            ceccoModel.components[TransformComponent::class.java]?.apply {
+                setPosition(Vector3(0f, 0.88f, 0f))
+                setEulerAngles(EulerAngles(0f, -90f, 0f))
+                setScaleVector(Vector3(1.76f, 1.76f, 1.76f))
+            }
+            g.addChild(ceccoModel)
+        } else {
+            cylinder(0.085f, 0.5f, "#7A6045", -0.12f, 0.25f, 0f, g)
+            cylinder(0.085f, 0.5f, "#7A6045", 0.12f, 0.25f, 0f, g)
+            cylinder(0.28f, 0.9f, "#66748A", 0f, 0.95f, 0f, g)
+            sphere(0.17f, "#B58A6A", 0f, 1.62f, 0f, g)
+            sphere(0.19f, "#8A6A4A", 0f, 1.68f, 0f, g, scaleY = 0.65f)
+            sphere(0.19f, "#5A4030", 0f, 1.58f, -0.05f, g)
+        }
         return g
+    }
+
+    /**
+     * Adds an ornate 3D GLB painting frame (S02 arched frame for "rocks", S01 vertical frame for others)
+     * with the painting texture plane Contain-fitted & recessed cleanly inside the frame's inner opening
+     * (in front of the recessed backing board, behind the raised front molding, facing +Z in local holder space).
+     */
+    fun addFramedPainting(
+        key: String,
+        w: Float,
+        h: Float,
+        x: Float,
+        y: Float,
+        z: Float,
+        rotDegY: Float = 0f,
+        tintHex: String = "#FFFFFF",
+        parent: Entity = root,
+    ): Entity {
+        val holder = group(x, y, z, parent).apply {
+            setName("Framed_Painting_$key")
+            if (rotDegY != 0f) {
+                components[TransformComponent::class.java]?.setEulerAngles(EulerAngles(0f, rotDegY, 0f))
+            }
+        }
+        val isArch = key == "rocks"
+        val frameId = if (isArch) "S02" else "S01"
+        val frameModel = shared.cloneGlb(frameId)
+        val frameDepth = 0.16f
+
+        // Exact JPG aspect ratios so paintings are never stretched or cropped
+        val actualAspect = when (key) {
+            "ginevra" -> 620f / 640f
+            "rocks" -> 415f / 640f
+            "mona" -> 437f / 640f
+            "ermine" -> 475f / 640f
+            "anne" -> 480f / 640f
+            "john" -> 494f / 640f
+            "ms" -> 379f / 520f
+            else -> (w / h).coerceAtLeast(0.1f)
+        }
+
+        if (frameModel != null) {
+            // S01_frame_vertical raw: X=0.2476 (depth), Y=0.9995 (h), Z=0.8247 (w);
+            //   inner opening = 58.97% of W, 65.41% of H; recessed backing front = +0.0120 (+4.85% of depth)
+            // S02_frame_arch raw: X=0.1304 (depth), Y=0.9995 (h), Z=0.7017 (w);
+            //   inner opening = ~72% of W, ~74% of H; recessed backing front = +0.030 (+23% of depth)
+            val rawThick = if (isArch) 0.1304f else 0.2476f
+            val rawWidth = if (isArch) 0.7017f else 0.8247f
+            val innerWRatio = if (isArch) 0.70f else 0.575f
+            val innerHRatio = if (isArch) 0.72f else 0.640f
+
+            // Outer frame sized to wrap the target painting cleanly without overflowing walls/neighbors
+            val targetW = (w / innerWRatio).coerceAtMost(w + 0.88f)
+            val targetH = (h / innerHRatio).coerceAtMost(h + 0.88f)
+            frameModel.setName("Frame_Mesh_$key")
+            frameModel.components[TransformComponent::class.java]?.apply {
+                setPosition(Vector3(0f, 0f, 0f))
+                setEulerAngles(EulerAngles(0f, -90f, 0f))
+                setScaleVector(Vector3(frameDepth / rawThick, targetH / 0.9995f, targetW / rawWidth))
+            }
+            holder.addChild(frameModel)
+
+            // Contain-fit Painting_Texture inside the frame's actual inner opening (zero spillover, zero stretching)
+            val availW = targetW * innerWRatio
+            val availH = targetH * innerHRatio
+            val (paintW, paintH) = if (actualAspect > availW / availH) {
+                availW to (availW / actualAspect)
+            } else {
+                (availH * actualAspect) to availH
+            }
+            val paintY = if (isArch) -targetH * 0.02f else 0f
+            // Positioned flush in front of the recessed backing board, well behind the raised front molding (+0.074..0.080m)
+            val paintZ = if (isArch) 0.046f else 0.018f
+            plane(paintW, paintH, loadPaintingMaterial(key, tintHex), 0f, paintY, paintZ, holder).apply {
+                setName("Painting_Texture_$key")
+            }
+        } else {
+            box(w + 0.3f, h + 0.3f, 0.1f, "#7A6045", 0f, 0f, 0f, holder)
+            plane(w, h, loadPaintingMaterial(key, tintHex), 0f, 0f, 0.06f, holder)
+        }
+        return holder
+    }
+
+    fun addGlbProp(
+        id: String,
+        x: Float,
+        y: Float,
+        z: Float,
+        scaleX: Float,
+        scaleY: Float,
+        scaleZ: Float,
+        rotDegY: Float = -90f,
+        parent: Entity = root,
+    ): Entity? {
+        val model = shared.cloneGlb(id) ?: return null
+        model.components[TransformComponent::class.java]?.apply {
+            setPosition(Vector3(x, y, z))
+            if (rotDegY != 0f) setEulerAngles(EulerAngles(0f, rotDegY, 0f))
+            setScaleVector(Vector3(scaleX, scaleY, scaleZ))
+        }
+        parent.addChild(model)
+        return model
     }
 
     /**
      * VR-adapted hotspot: visible golden orb + glowing outer halo + 3D floating label are ALL children
      * of the interactable hit entity, so HoverEffectComponent illuminates them immediately on ray hover!
      */
-    fun addHotspot(id: String, label: String, x: Float, y: Float, z: Float, radius: Float = 0.85f): HotspotEntry {
+    fun addHotspot(
+        id: String,
+        label: String,
+        x: Float,
+        y: Float,
+        z: Float,
+        radius: Float = 0.85f,
+        parent: Entity = root,
+        labelOffsetY: Float = 0.58f,
+        billboardLabel: Boolean = true,
+        entityName: String? = null,
+    ): HotspotEntry {
         val hitRadius = radius.coerceAtLeast(0.85f)
         val hit = Entity().apply {
+            if (!entityName.isNullOrBlank()) setName(entityName)
             components[TransformComponent::class.java]?.setPosition(Vector3(x, y, z))
             components.set(
                 CollisionComponent(
@@ -490,7 +644,7 @@ class SceneBuildHelper(
             )
             components.set(InteractableComponent())
             components.set(HoverEffectComponent())
-            root.addChild(this)
+            parent.addChild(this)
         }
         // Bright golden core + translucent halo as children of hit so HoverEffectComponent highlights them!
         val pulseHolder = group(0f, 0f, 0f, hit)
@@ -507,7 +661,7 @@ class SceneBuildHelper(
             scaleX = 0.42f, scaleY = 0.42f, scaleZ = 0.42f,
         )
         // Floating 3D Chinese label plaque above the orb (billboarded toward player in DavinciAnimationSystem)
-        val labelHolder = group(0f, 0.58f, 0f, hit)
+        val labelHolder = group(0f, labelOffsetY, 0f, hit)
         val labelPlane = plane(
             w = 1.45f,
             h = 0.38f,
@@ -521,7 +675,7 @@ class SceneBuildHelper(
         entityToHotspotId[halo] = id
         entityToHotspotId[labelPlane] = id
 
-        val entry = HotspotEntry(id, label, hit, pulseHolder, labelHolder)
+        val entry = HotspotEntry(id, label, hit, pulseHolder, labelHolder, billboardLabel)
         hotspots.add(entry)
         return entry
     }

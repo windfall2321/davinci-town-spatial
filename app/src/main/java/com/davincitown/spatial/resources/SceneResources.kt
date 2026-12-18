@@ -604,14 +604,18 @@ class SceneBuildHelper(
         }
 
         if (frameModel != null) {
+            // Raycast-verified GLB geometry (rotated -90 deg Y so local +X -> holder +Z):
             // S01_frame_vertical raw: X=0.2476 (depth), Y=0.9995 (h), Z=0.8247 (w);
-            //   inner opening = 58.97% of W, 65.41% of H; recessed backing front = +0.0120 (+4.85% of depth)
+            //   inner recessed cavity: |z| <= 0.32 (77.6% W), |y| <= 0.40 (80.0% H);
+            //   flat wood backing front at raw X = +0.0510 -> scaled Z = +0.0330m;
+            //   raised outer molding front at raw X = +0.085..+0.124 -> scaled Z = +0.055..+0.080m.
             // S02_frame_arch raw: X=0.1304 (depth), Y=0.9995 (h), Z=0.7017 (w);
-            //   inner opening = ~72% of W, ~74% of H; recessed backing front = +0.030 (+23% of depth)
+            //   hollow arched opening: |z| < 0.19 (54.2% W), y in [-0.35, +0.31] (66.0% H, center y=-0.02);
+            //   front arch molding at raw X = +0.0247..+0.0652 -> scaled Z = +0.030..+0.080m.
             val rawThick = if (isArch) 0.1304f else 0.2476f
             val rawWidth = if (isArch) 0.7017f else 0.8247f
-            val innerWRatio = if (isArch) 0.70f else 0.575f
-            val innerHRatio = if (isArch) 0.72f else 0.640f
+            val innerWRatio = if (isArch) 0.56f else 0.72f
+            val innerHRatio = if (isArch) 0.68f else 0.76f
 
             // Outer frame sized to wrap the target painting cleanly without overflowing walls/neighbors
             val targetW = (w / innerWRatio).coerceAtMost(w + 0.88f)
@@ -624,19 +628,39 @@ class SceneBuildHelper(
             }
             holder.addChild(frameModel)
 
-            // Contain-fit Painting_Texture inside the frame's actual inner opening (zero spillover, zero stretching)
-            val availW = targetW * innerWRatio
-            val availH = targetH * innerHRatio
-            val (paintW, paintH) = if (actualAspect > availW / availH) {
-                availW to (availW / actualAspect)
+            if (isArch) {
+                // Arched mesh matching S02's semicircular opening (tucked slightly behind the +0.030m front molding,
+                // excluding white scan borders of rocks.jpg so corners never clip across the arch).
+                val archW = targetW * 0.58f
+                val archH = targetH * 0.70f
+                val paintY = -targetH * 0.02f
+                val paintZ = 0.012f
+                archedPainting(
+                    width = archW,
+                    height = archH,
+                    x = 0f,
+                    y = paintY,
+                    z = paintZ,
+                    parent = holder,
+                    rotDegY = 0f,
+                    tintHex = tintHex,
+                ).apply {
+                    setName("Painting_Texture_$key")
+                }
             } else {
-                (availH * actualAspect) to availH
-            }
-            val paintY = if (isArch) -targetH * 0.02f else 0f
-            // Positioned flush in front of the recessed backing board, well behind the raised front molding (+0.074..0.080m)
-            val paintZ = if (isArch) 0.046f else 0.018f
-            plane(paintW, paintH, loadPaintingMaterial(key, tintHex), 0f, paintY, paintZ, holder).apply {
-                setName("Painting_Texture_$key")
+                // Contain-fit Painting_Texture inside S01's recessed cavity (zero spillover, zero stretching)
+                val availW = targetW * innerWRatio
+                val availH = targetH * innerHRatio
+                val (paintW, paintH) = if (actualAspect > availW / availH) {
+                    availW to (availW / actualAspect)
+                } else {
+                    (availH * actualAspect) to availH
+                }
+                // 9mm in front of the +0.033m wood backing, well behind the +0.055..+0.080m raised molding
+                val paintZ = 0.042f
+                plane(paintW, paintH, loadPaintingMaterial(key, tintHex), 0f, 0f, paintZ, holder).apply {
+                    setName("Painting_Texture_$key")
+                }
             }
         } else {
             box(w + 0.3f, h + 0.3f, 0.1f, "#7A6045", 0f, 0f, 0f, holder)

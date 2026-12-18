@@ -171,7 +171,16 @@ fun SceneBuildHelper.marbleStep(radius: Float, height: Float, y: Float, parent: 
 }
 
 // Match the semicircular top of the original painting, excluding its white scan margins.
-fun SceneBuildHelper.archedPainting(width: Float, height: Float, x: Float, y: Float, z: Float) {
+fun SceneBuildHelper.archedPainting(
+    width: Float,
+    height: Float,
+    x: Float,
+    y: Float,
+    z: Float,
+    parent: Entity = root,
+    rotDegY: Float = -90f,
+    tintHex: String = "#FFFFFF",
+): Entity {
     val radius = width / 2f
     val bottom = -height / 2f
     val points = mutableListOf<Vector3>()
@@ -191,6 +200,13 @@ fun SceneBuildHelper.archedPainting(width: Float, height: Float, x: Float, y: Fl
     }
     val mesh = MeshModel(points, indices, points.map { Vector3(0f, 0f, 1f) }, emptyList(), uv)
     val bounds = BoundingBox(Vector3(0f, 0f, 0f), Vector3(radius, height / 2f, 0.01f))
-    addMesh(MeshResource.createWithMeshModel(mesh, bounds, "rocks_arch"),
-        loadPaintingMaterial("rocks"), x, y, z, rotDegY = -90f)
+    return addMesh(
+        MeshResource.createWithMeshModel(mesh, bounds, "rocks_arch_${width}_${height}"),
+        loadPaintingMaterial("rocks", tintHex),
+        x,
+        y,
+        z,
+        parent = parent,
+        rotDegY = rotDegY,
+    )
 }

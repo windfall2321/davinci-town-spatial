@@ -210,3 +210,32 @@ fun SceneBuildHelper.archedPainting(
         rotDegY = rotDegY,
     )
 }
+
+// Equirectangular panorama: the horizon must stay at v=0.5 for every azimuth.
+// Duplicate the seam vertices so no triangle interpolates across the whole texture.
+fun panoramaMesh(): MeshResource {
+    val columns = 96
+    val rows = 48
+    val points = mutableListOf<Vector3>()
+    val uv = mutableListOf<Vector2>()
+    val indices = mutableListOf<Int>()
+    for (row in 0..rows) {
+        val v = row.toFloat() / rows
+        val latitude = (v - 0.5f) * PI
+        val radius = cos(latitude).toFloat()
+        for (column in 0..columns) {
+            val u = column.toFloat() / columns
+            val angle = (u - 0.5f) * 2 * PI
+            val i = points.size
+            points.add(Vector3(radius * sin(angle).toFloat(), sin(latitude).toFloat(), -radius * cos(angle).toFloat()))
+            uv.add(Vector2(u, v))
+            if (row == 0 || column == 0) continue
+            val below = i - columns - 1
+            if (row > 1) indices.addAll(listOf(below - 1, below, i))
+            if (row < rows) indices.addAll(listOf(below - 1, i, i - 1))
+        }
+    }
+    val normals = points.map { Vector3(-it.x, -it.y, -it.z) }
+    val bounds = BoundingBox(Vector3(0f, 0f, 0f), Vector3(1f, 1f, 1f))
+    return MeshResource.createWithMeshModel(MeshModel(points, indices, normals, emptyList(), uv), bounds, "panorama")
+}

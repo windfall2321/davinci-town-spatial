@@ -39,7 +39,7 @@ data class TeleportNode(
     val lookZ: Float,
     val ceccoX: Float,
     val ceccoZ: Float,
-    val ringY: Float = 0.08f,
+    val ringY: Float = 0.006f,
     val label: String = "",
 )
 
@@ -53,9 +53,10 @@ data class ClueCard(
 
 data class GameSettings(
     val volume: Float = 0.8f,
-    val subtitleSpeed: Float = 1.0f,
+    val subtitleSpeed: Float = 0f,
     val fontSizeSp: Float = 19f,
     val comfortMode: Boolean = false,
+    val tutorialFocus: Boolean = true,
     val showHints: Boolean = true,
     val unlockAll: Boolean = false,
 )

@@ -94,13 +94,13 @@ fun StartMenuPanel(
             color = WineAccent,
         )
         Text(
-            text = "一座总在“碰巧”发生怪事的托斯卡纳小镇。跟随向导切科，走过序章、五个章节与终章。",
+            text = "谁敲响了钟？每章找齐 3 条线索，最后用 6 枚圆盘解谜。",
             style = PicoTheme.typography.bodyLarge.copy(fontSize = 28.sp, lineHeight = 38.sp),
             color = PicoTheme.colorScheme.labelPrimary,
             textAlign = TextAlign.Center,
         )
         Text(
-            text = "VR 操作：手柄射线对准金色亮点扣扳机互动；点地上金色圆环移动；也可直接点击上方快捷按钮。",
+            text = "点蓝点移动，点金色光球调查。字幕下方点「下一句」阅读。\n头显用手柄扳机，模拟器用鼠标左键，按住右键拖动视角。",
             style = PicoTheme.typography.bodyMedium.copy(fontSize = 23.sp, lineHeight = 32.sp),
             color = PicoTheme.colorScheme.labelSecondary,
             textAlign = TextAlign.Center,
@@ -134,15 +134,6 @@ fun StartMenuPanel(
                 ) {
                     Text("新手教程", maxLines = 1, style = PicoTheme.typography.titleSmall.copy(fontSize = 28.sp, fontWeight = FontWeight.Bold))
                 }
-            } else {
-                Button(
-                    onClick = { controller.startChapter(0) },
-                    modifier = Modifier.heightIn(min = 92.dp),
-                    contentPadding = PaddingValues(horizontal = 28.dp, vertical = 22.dp),
-                    colors = secondaryColors(),
-                ) {
-                    Text("从序章开始", maxLines = 1, style = PicoTheme.typography.titleSmall.copy(fontSize = 28.sp, fontWeight = FontWeight.Bold))
-                }
             }
             Button(
                 onClick = {
@@ -167,7 +158,7 @@ fun TopHudPanel(
 ) {
     if (state.phase == GamePhase.MENU) return
     val ch = DavinciCatalog.CHAPTERS[state.chapterIndex]
-    var quickExpanded by remember { mutableStateOf(false) }
+    var quickExpanded by remember(state.chapterIndex) { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -269,16 +260,18 @@ fun TopHudPanel(
             }
         }
 
-        if (state.tutorialHint.isNotBlank()) {
-            Box(
+        if (state.phase == GamePhase.PLAYING && (state.chapterIndex == 0 || state.settings.showHints)) {
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(18.dp))
                     .background(Color(0xE82A2114))
                     .padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = state.tutorialHint,
+                    modifier = Modifier.weight(1f),
+                    text = state.guide.instruction,
                     style = PicoTheme.typography.bodyLarge.copy(
                         fontSize = 22.sp,
                         lineHeight = 30.sp,
@@ -286,6 +279,11 @@ fun TopHudPanel(
                     ),
                     color = Color(0xFFFFE27A),
                 )
+                if (state.availableNodes.any { it.id == state.guide.target }) {
+                    Button(onClick = controller::faceDestination, colors = secondaryColors()) {
+                        Text("面向目标", style = PicoTheme.typography.bodyLarge.copy(fontSize = 22.sp))
+                    }
+                }
             }
         }
 
@@ -298,7 +296,8 @@ fun TopHudPanel(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("传送:", style = PicoTheme.typography.bodyLarge.copy(fontSize = 22.sp, fontWeight = FontWeight.Bold), color = SecondaryBtnText)
-                state.availableNodes.forEach { nodeId ->
+                state.availableNodes.forEach { node ->
+                    val nodeId = node.id
                     val isCurrent = nodeId == state.currentNodeId
                     Button(
                         onClick = {
@@ -310,7 +309,7 @@ fun TopHudPanel(
                         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
                         colors = if (isCurrent) ButtonDefaults.buttonColors() else tertiaryColors(),
                     ) {
-                        Text(if (isCurrent) "● $nodeId" else nodeId, style = PicoTheme.typography.bodyLarge.copy(fontSize = 24.sp, fontWeight = FontWeight.Bold))
+                        Text(if (isCurrent) "当前 · ${node.label}" else node.label, style = PicoTheme.typography.bodyLarge.copy(fontSize = 24.sp, fontWeight = FontWeight.Bold))
                     }
                 }
             }
@@ -373,6 +372,7 @@ fun HudMiniButtonPanel(
 @Composable
 fun SubtitlePanel(
     state: GameUiState,
+    controller: DavinciGameController,
 ) {
     // Always keep a non-zero outer Box so PICO AttachmentPanel never collapses to 0x0 on initial empty state!
     val hasText = state.subtitleText.isNotBlank() || state.toastText.isNotBlank()
@@ -387,13 +387,13 @@ fun SubtitlePanel(
         contentAlignment = Alignment.Center,
     ) {
         if (hasText) {
-            Box(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(32.dp))
                     .background(Color(0xEB201A14))
                     .padding(horizontal = 42.dp, vertical = 26.dp),
-                contentAlignment = Alignment.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Row(
                     horizontalArrangement = Arrangement.Center,
@@ -419,6 +419,18 @@ fun SubtitlePanel(
                         color = Color(0xFFFFF8EB),
                         textAlign = TextAlign.Center,
                     )
+                }
+                if (state.toastText.isBlank()) {
+                    val mode = when (state.settings.subtitleSpeed) {
+                        1f -> "自动 1×"
+                        1.5f -> "自动 1.5×"
+                        2f -> "自动 2×"
+                        else -> "手动"
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Button(onClick = controller::advanceSubtitle, colors = secondaryColors()) { Text("下一句", fontSize = 22.sp) }
+                        Button(onClick = controller::cycleSubtitleMode, colors = secondaryColors()) { Text("播放模式 · $mode", fontSize = 22.sp) }
+                    }
                 }
             }
         }
@@ -672,7 +684,13 @@ fun ModalOverlayPanel(
                                 )
                             }
                             Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text("显示金色热点提示", style = PicoTheme.typography.bodyLarge.copy(fontSize = 22.sp), color = PicoTheme.colorScheme.labelPrimary)
+                                Text("教程聚焦（只显示当前目标的提示）", style = PicoTheme.typography.bodyLarge.copy(fontSize = 22.sp), color = PicoTheme.colorScheme.labelPrimary)
+                                Switch(checked = s.tutorialFocus, onCheckedChange = { enabled ->
+                                    controller.updateSettings { it.copy(tutorialFocus = enabled) }
+                                })
+                            }
+                            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text("金色热点与章节提示", style = PicoTheme.typography.bodyLarge.copy(fontSize = 22.sp), color = PicoTheme.colorScheme.labelPrimary)
                                 Switch(
                                     checked = s.showHints,
                                     onCheckedChange = { c -> controller.updateSettings { it.copy(showHints = c) } },

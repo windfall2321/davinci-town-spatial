@@ -47,6 +47,7 @@ fun HomeStage() {
     }
 
     val state = controller.uiState
+    val exploring = state.phase == GamePhase.PLAYING && !state.overlayOpen
 
     SpatialView(
         modifier = Modifier
@@ -117,13 +118,13 @@ fun HomeStage() {
             }
         },
         update = { _, attachments ->
-            attachments.entity(id = "start_menu")?.enabled = (state.phase == GamePhase.MENU)
+            attachments.entity(id = "start_menu")?.enabled = (state.phase == GamePhase.MENU && !state.overlayOpen)
             attachments.entity(id = "top_hud")?.enabled = (state.phase != GamePhase.MENU && state.hudExpanded)
             attachments.entity(id = "hud_mini_btn")?.enabled = (state.phase != GamePhase.MENU && !state.hudExpanded)
             attachments.entity(id = "subtitle_bar")?.enabled =
-                (state.subtitleText.isNotBlank() || state.toastText.isNotBlank())
+                !state.overlayOpen && (state.subtitleText.isNotBlank() || state.toastText.isNotBlank())
             attachments.entity(id = "clue_panel")?.enabled =
-                (state.phase != GamePhase.MENU && (state.clueCards.isNotEmpty() || state.chapterIndex == 6))
+                exploring && (state.clueCards.isNotEmpty() || state.chapterIndex == 6)
             attachments.entity(id = "modal_overlay")?.enabled =
                 (state.overlayOpen || state.phase == GamePhase.CHAPTER_COMPLETE || state.phase == GamePhase.END_SCREEN)
         },
@@ -138,7 +139,7 @@ fun HomeStage() {
                 HudMiniButtonPanel(state = state, controller = controller)
             }
             AttachmentPanel(id = "subtitle_bar") {
-                SubtitlePanel(state = state)
+                SubtitlePanel(state = state, controller = controller)
             }
             AttachmentPanel(id = "clue_panel") {
                 ClueAndDiscPanel(state = state)

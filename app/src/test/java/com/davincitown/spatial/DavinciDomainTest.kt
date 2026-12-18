@@ -1,5 +1,7 @@
 package com.davincitown.spatial
 
+import com.davincitown.spatial.domain.ClueCard
+import com.davincitown.spatial.domain.explorationGuide
 import com.davincitown.spatial.domain.DavinciCatalog
 import com.davincitown.spatial.domain.DiscPuzzleState
 import com.davincitown.spatial.domain.GameProgress
@@ -11,6 +13,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DavinciDomainTest {
+    @Test
+    fun tutorialTracksLocationAndOutOfOrderClues() {
+        fun target(node: String, vararg ids: String) =
+            explorationGuide(0, node, ids.map { ClueCard(0, it, it, "") }).target
+        assertEquals("B", target("A"))
+        assertEquals("rope", target("B"))
+        assertEquals("case", target("B", "rope"))
+        assertEquals("D", target("B", "rope", "case"))
+        assertEquals("page", target("D", "rope", "case"))
+        assertEquals("page", target("D"))
+        assertEquals("B", target("D", "page"))
+        assertEquals("rope", target("B", "page", "case"))
+        assertEquals(null, target("B", "page", "case", "rope"))
+    }
 
     @Test
     fun inverseWorldRootTransform_placesNodeAtOriginFacingNegativeZ() {

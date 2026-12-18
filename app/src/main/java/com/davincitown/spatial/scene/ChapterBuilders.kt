@@ -147,13 +147,15 @@ object ChapterBuilders {
         // M10 niche
         h.box(1.8f, 2f, 0.12f, "#2E2620", 0f, 1.8f, -9.93f)
         val m10 = h.group(0f, 1.8f, -9.8f)
-        listOf(-0.5f to 5f, 0f to -17f, 0.5f to 0f).forEach { (x, deg) ->
-            h.box(0.04f, 1.3f, 0.04f, OAK, x, 0f, 0f, m10, rotDegZ = deg)
-            listOf(0.55f, -0.55f).forEach { y ->
-                h.cylinder(0.2f, 0.04f, OAK, x, y, 0f, m10, rotDegX = 90f)
+        if (h.addGlbProp("M10", 0f, 0f, 0.18f, 1.85f, 1.85f, 1.85f, rotDegY = -90f, parent = m10) == null) {
+            listOf(-0.5f to 5f, 0f to -17f, 0.5f to 0f).forEach { (x, deg) ->
+                h.box(0.04f, 1.3f, 0.04f, OAK, x, 0f, 0f, m10, rotDegZ = deg)
+                listOf(0.55f, -0.55f).forEach { y ->
+                    h.cylinder(0.2f, 0.04f, OAK, x, y, 0f, m10, rotDegX = 90f)
+                }
             }
+            h.cylinder(0.14f, 0.2f, "#8A6A4A", 0f, -0.8f, 0f, m10)
         }
-        h.cylinder(0.14f, 0.2f, "#8A6A4A", 0f, -0.8f, 0f, m10)
 
         // Fountain & trees & hills
         h.cylinder(1.65f, 0.5f, "#CDC2A8", 0f, 0.25f, 3f)
@@ -209,13 +211,13 @@ object ChapterBuilders {
 
         val cecco = h.addCecco(2.4f, 5.8f)
 
-        h.addHotspot("rope", "钟绳", 0f, 6.3f, -9.75f, 0.95f)
-        h.addHotspot("case", "玻璃后的装置", 0f, 1.8f, -9.5f, 0.85f)
-        h.addHotspot("page", "缺角手稿", 18f, 1.45f, 0f, 0.6f)
+        h.addHotspot("rope", "钟绳", 0f, 6.3f, -9.75f, 0.95f, labelOffsetY = -0.75f)
+        h.addHotspot("case", "玻璃后的装置", 0f, 1.8f, -9.5f, 0.85f, labelOffsetY = 1.35f)
+        h.addHotspot("page", "缺角手稿", 18f, 1.45f, 0f, 0.6f, labelOffsetY = 0.72f)
         DavinciCatalog.GALLERY_NAMES.forEachIndexed { i, name ->
             val chIdx = DavinciCatalog.GALLERY_CHAPTER_MAP[i]
             val label = if (host.isChapterUnlocked(chIdx)) "$name · 前往" else "蒙着灰布的画"
-            h.addHotspot("pa$i", label, 22.45f, 2.5f, -5.5f + i * 2.2f, 0.9f)
+            h.addHotspot("pa$i", label, 22.45f, 2.5f, -5.5f + i * 2.2f, 0.9f, labelOffsetY = 1.45f)
         }
 
         val nodes = listOf(
@@ -408,10 +410,12 @@ object ChapterBuilders {
 
         // Screw pump M08
         val pump = h.group(9f, 0f, 4.5f)
-        h.box(1.4f, 0.3f, 1.4f, OAK, 0f, 0.15f, 0f, pump)
-        h.cylinder(0.28f, 3f, OAK, 0f, 1.4f, 0f, pump, rotDegZ = 28f)
-        for (k in 0 until 7) {
-            h.torus(0.3f, 0.04f, "#A9795E", -0.65f + k * 0.22f, 0.5f + k * 0.4f, 0f, pump, rotDegY = 90f, rotDegZ = 28f)
+        if (h.addGlbProp("M08", 0f, 1.15f, 0f, 3.45f, 3.45f, 3.45f, rotDegY = 0f, parent = pump) == null) {
+            h.box(1.4f, 0.3f, 1.4f, OAK, 0f, 0.15f, 0f, pump)
+            h.cylinder(0.28f, 3f, OAK, 0f, 1.4f, 0f, pump, rotDegZ = 28f)
+            for (k in 0 until 7) {
+                h.torus(0.3f, 0.04f, "#A9795E", -0.65f + k * 0.22f, 0.5f + k * 0.4f, 0f, pump, rotDegY = 90f, rotDegZ = 28f)
+            }
         }
         val crank = h.group(0.95f, 2.05f, 0f, pump)
         h.box(0.06f, 0.06f, 0.7f, "#2E2620", 0f, 0.3f, 0f, crank)
@@ -420,9 +424,11 @@ object ChapterBuilders {
         // Revolving bridge M13
         val bt = h.group(11f, 0f, -1.5f)
         h.box(1.6f, 0.8f, 0.9f, OAK, 0f, 0.4f, 0f, bt)
-        h.box(1.3f, 0.05f, 0.3f, "#CDC2A8", 0f, 0.84f, 0f, bt)
-        h.box(0.06f, 0.5f, 0.06f, OAK, -0.5f, 1.1f, 0f, bt)
-        h.box(0.06f, 0.5f, 0.06f, OAK, 0.5f, 1.1f, 0f, bt)
+        if (h.addGlbProp("M13", 0f, 1.18f, 0f, 1.55f, 1.55f, 1.55f, rotDegY = 90f, parent = bt) == null) {
+            h.box(1.3f, 0.05f, 0.3f, "#CDC2A8", 0f, 0.84f, 0f, bt)
+            h.box(0.06f, 0.5f, 0.06f, OAK, -0.5f, 1.1f, 0f, bt)
+            h.box(0.06f, 0.5f, 0.06f, OAK, 0.5f, 1.1f, 0f, bt)
+        }
         h.box(0.28f, 0.04f, 0.1f, "#A9795E", 0f, 1.0f, 0.28f, bt, rotDegZ = -23f)
 
         // Juniper (5 clusters on shore, 4 in reflection)
@@ -445,9 +451,9 @@ object ChapterBuilders {
         }
 
         val cecco = h.addCecco(2.5f, 6f)
-        h.addHotspot("crank", "转动曲柄", 9.95f, 2.5f, 4.62f, 0.75f)
-        h.addHotspot("reflect", "水里的树", 15.4f, 0.35f, -5f, 1.2f)
-        h.addHotspot("cloth", "桥上的布条", 11f, 1.0f, -1.2f, 0.6f)
+        h.addHotspot("crank", "转动曲柄", 9.95f, 2.5f, 4.62f, 0.75f, labelOffsetY = 0.85f)
+        h.addHotspot("reflect", "水里的树", 15.4f, 0.35f, -5f, 1.2f, labelOffsetY = 0.75f)
+        h.addHotspot("cloth", "桥上的布条", 11f, 1.0f, -1.2f, 0.6f, labelOffsetY = 0.95f)
         h.addHotspot(
             id = "art",
             label = "墙上的画",
@@ -456,7 +462,7 @@ object ChapterBuilders {
             z = 0.20f,
             radius = 1.2f,
             parent = ginevraFrame,
-            labelOffsetY = 1.25f,
+            labelOffsetY = 1.48f,
             billboardLabel = false,
             entityName = "Clue_Marker_ginevra",
         )
@@ -600,21 +606,26 @@ object ChapterBuilders {
 
         // Odometer cart M07
         val cart = h.group(0f, 0f, 4f)
-        h.box(1.1f, 0.12f, 1.6f, OAK, 0f, 0.7f, 0f, cart)
-        val wheels = listOf(-0.6f, 0.6f).map { wx ->
-            h.cylinder(0.4f, 0.08f, OAK, wx, 0.4f, 0f, cart, rotDegZ = 90f)
+        val wheels = mutableListOf<Entity>()
+        if (h.addGlbProp("M07", 0f, 0.94f, 0f, 2.0f, 2.0f, 2.0f, rotDegY = 0f, parent = cart) == null) {
+            h.box(1.1f, 0.12f, 1.6f, OAK, 0f, 0.7f, 0f, cart)
+            listOf(-0.6f, 0.6f).forEach { wx ->
+                wheels.add(h.cylinder(0.4f, 0.08f, OAK, wx, 0.4f, 0f, cart, rotDegZ = 90f))
+            }
+            h.box(0.08f, 1.2f, 0.08f, OAK, 0f, 1.3f, 0.7f, cart)
+            h.box(0.7f, 0.06f, 0.06f, OAK, 0f, 1.9f, 0.7f, cart)
+            h.cylinder(0.16f, 0.3f, "#A9795E", 0f, 0.95f, -0.3f, cart)
         }
-        h.box(0.08f, 1.2f, 0.08f, OAK, 0f, 1.3f, 0.7f, cart)
-        h.box(0.7f, 0.06f, 0.06f, OAK, 0f, 1.9f, 0.7f, cart)
-        h.cylinder(0.16f, 0.3f, "#A9795E", 0f, 0.95f, -0.3f, cart)
 
         // Diving suit M11
         val dv = h.group(-5f, 0f, -9.3f)
         h.box(0.9f, 0.1f, 0.9f, OAK, 0f, 0.05f, 0f, dv)
-        h.cylinder(0.07f, 1.8f, OAK, 0f, 0.9f, 0f, dv)
-        h.cylinder(0.28f, 0.8f, OAK, 0f, 1.5f, 0f, dv)
-        h.sphere(0.2f, "#B58A6A", 0f, 2.1f, 0f, dv)
-        h.sphere(0.22f, "#665444", 0f, 2.14f, 0f, dv, scaleY = 0.65f)
+        if (h.addGlbProp("M11", 0f, 1.18f, 0f, 2.15f, 2.15f, 2.15f, rotDegY = -90f, parent = dv) == null) {
+            h.cylinder(0.07f, 1.8f, OAK, 0f, 0.9f, 0f, dv)
+            h.cylinder(0.28f, 0.8f, OAK, 0f, 1.5f, 0f, dv)
+            h.sphere(0.2f, "#B58A6A", 0f, 2.1f, 0f, dv)
+            h.sphere(0.22f, "#665444", 0f, 2.14f, 0f, dv, scaleY = 0.65f)
+        }
         for (k in 0 until 8) {
             h.sphere(0.07f, "#8A6A4A", -0.3f - k * 0.4f, 0.5f + sin(k.toFloat()) * 0.08f, -0.6f - k * 0.2f, dv)
         }
@@ -645,9 +656,9 @@ object ChapterBuilders {
             cecco.addChild(this)
         }
 
-        val cartHot = h.addHotspot("cart", "推一推小车", 0f, 1.5f, 3.3f, 0.9f)
-        h.addHotspot("diver", "潜水装置", -5f, 1.5f, -9.3f, 1.0f)
-        h.addHotspot("bag", "水仙丛里的布袋", 4.7f, 0.45f, -7.9f, 0.75f)
+        val cartHot = h.addHotspot("cart", "推一推小车", 0f, 1.5f, 3.3f, 0.9f, labelOffsetY = 0.85f)
+        h.addHotspot("diver", "潜水装置", -5f, 1.5f, -9.3f, 1.0f, labelOffsetY = 1.15f)
+        h.addHotspot("bag", "水仙丛里的布袋", 4.7f, 0.45f, -7.9f, 0.75f, labelOffsetY = 0.70f)
         h.addHotspot(
             id = "art",
             label = "岩壁上的画",
@@ -656,7 +667,7 @@ object ChapterBuilders {
             z = 0.22f,
             radius = 1.3f,
             parent = rocksFrame,
-            labelOffsetY = 1.35f,
+            labelOffsetY = 1.58f,
             billboardLabel = false,
             entityName = "Clue_Marker_rocks",
         )
@@ -864,12 +875,15 @@ object ChapterBuilders {
 
         // Self-propelled cart M06
         val cart = h.group(4f, 0f, 3f)
-        h.box(1f, 0.12f, 1.4f, OAK, 0f, 0.5f, 0f, cart)
-        val cartWheels = listOf(Triple(-0.5f, 0.3f, 0.4f), Triple(0.5f, 0.3f, 0.4f), Triple(0f, 0.3f, -0.5f)).map { (wx, wy, wz) ->
-            h.cylinder(0.3f, 0.07f, OAK, wx, wy, wz, cart, rotDegZ = 90f)
+        val cartWheels = mutableListOf<Entity>()
+        if (h.addGlbProp("M06", 0f, 0.36f, 0f, 1.65f, 1.65f, 1.65f, rotDegY = 90f, parent = cart) == null) {
+            h.box(1f, 0.12f, 1.4f, OAK, 0f, 0.5f, 0f, cart)
+            listOf(Triple(-0.5f, 0.3f, 0.4f), Triple(0.5f, 0.3f, 0.4f), Triple(0f, 0.3f, -0.5f)).forEach { (wx, wy, wz) ->
+                cartWheels.add(h.cylinder(0.3f, 0.07f, OAK, wx, wy, wz, cart, rotDegZ = 90f))
+            }
+            h.box(0.4f, 0.25f, 0.4f, "#8A8A82", 0f, 0.7f, 0f, cart)
+            h.box(0.05f, 0.5f, 0.05f, OAK, 0f, 0.9f, -0.6f, cart)
         }
-        h.box(0.4f, 0.25f, 0.4f, "#8A8A82", 0f, 0.7f, 0f, cart)
-        h.box(0.05f, 0.5f, 0.05f, OAK, 0f, 0.9f, -0.6f, cart)
         h.torus(0.56f, 0.06f, "#E3B964", 4f, 0.06f, -3f, rotDegX = 90f)
 
         // Workbench S04 & Mortar/Pigments S05
@@ -886,14 +900,17 @@ object ChapterBuilders {
 
         // Gears M09
         val gr = h.group(-3.5f, 1.8f, 2f)
-        val gears = listOf(Triple(0f, 0f, 0.5f), Triple(0.62f, 0.45f, 0.35f), Triple(-0.5f, 0.5f, 0.3f)).map { (gx, gy, r) ->
-            h.cylinder(r, 0.08f, "#8A8A82", gx, gy, 0f, gr, rotDegX = 90f)
+        val gears = mutableListOf<Entity>()
+        if (h.addGlbProp("M09", 0f, 0f, 0f, 1.85f, 1.85f, 1.85f, rotDegY = -90f, parent = gr) == null) {
+            listOf(Triple(0f, 0f, 0.5f), Triple(0.62f, 0.45f, 0.35f), Triple(-0.5f, 0.5f, 0.3f)).forEach { (gx, gy, r) ->
+                gears.add(h.cylinder(r, 0.08f, "#8A8A82", gx, gy, 0f, gr, rotDegX = 90f))
+            }
         }
 
         val cecco = h.addCecco(2.5f, 6f)
-        h.addHotspot("mirror", "拿起铜镜", -8.4f, 1.3f, -1f, 0.8f)
-        h.addHotspot("note", "桌上的笔记", -5.5f, 1.25f, -5f, 0.8f)
-        val cartHot = h.addHotspot("cart", "自走车", 4f, 1.2f, 3f, 0.9f)
+        h.addHotspot("mirror", "拿起铜镜", -8.4f, 1.3f, -1f, 0.8f, labelOffsetY = 0.85f)
+        h.addHotspot("note", "桌上的笔记", -5.5f, 1.25f, -5f, 0.8f, labelOffsetY = 0.75f)
+        val cartHot = h.addHotspot("cart", "自走车", 4f, 1.2f, 3f, 0.9f, labelOffsetY = 0.60f)
         // Clue_Marker as an independent child of Canvas_Board in local coordinates (flush in front of Painting_Texture)
         h.addHotspot(
             id = "easel",
@@ -903,11 +920,11 @@ object ChapterBuilders {
             z = paintZ + 0.14f,
             radius = 0.95f,
             parent = canvasBoard,
-            labelOffsetY = 1.02f,
+            labelOffsetY = 1.14f,
             billboardLabel = false,
             entityName = "Clue_Marker",
         )
-        h.addHotspot("gear", "齿轮组", -3.5f, 1.8f, 2f, 0.8f)
+        h.addHotspot("gear", "齿轮组", -3.5f, 1.8f, 2f, 0.8f, labelOffsetY = 0.95f)
 
         val nodes = listOf(
             TeleportNode("A", 0f, 9f, 0f, -6f, 2.5f, 6f, label = "画室入口"),
@@ -1055,10 +1072,12 @@ object ChapterBuilders {
 
         // Silver Lyre M15
         val ly = h.group(-5f, 2f, -4f)
-        h.box(0.5f, 0.9f, 0.4f, "#B9B8B0", 0f, 0f, 0f, ly, rotDegZ = 23f)
-        h.cone(0.22f, 0.7f, "#B9B8B0", 0.3f, -0.55f, 0f, ly, rotDegZ = -68f)
-        h.box(0.06f, 1.6f, 0.06f, OAK, -0.55f, 0.3f, 0f, ly)
-        for (k in 0 until 5) h.box(0.015f, 1.3f, 0.015f, "#E8E2D6", -0.4f + k * 0.12f, 0.15f, 0.2f, ly)
+        if (h.addGlbProp("M15", 0f, 0f, 0f, 1.75f, 1.75f, 1.75f, rotDegY = -90f, parent = ly) == null) {
+            h.box(0.5f, 0.9f, 0.4f, "#B9B8B0", 0f, 0f, 0f, ly, rotDegZ = 23f)
+            h.cone(0.22f, 0.7f, "#B9B8B0", 0.3f, -0.55f, 0f, ly, rotDegZ = -68f)
+            h.box(0.06f, 1.6f, 0.06f, OAK, -0.55f, 0.3f, 0f, ly)
+            for (k in 0 until 5) h.box(0.015f, 1.3f, 0.015f, "#E8E2D6", -0.4f + k * 0.12f, 0.15f, 0.2f, ly)
+        }
 
         // Wall toys (bug fixed: i % 2 == 0)
         listOf(Triple(-8.6f, 2.4f, -9f), Triple(-8.6f, 3.2f, -6f), Triple(-8.6f, 2.2f, 2f), Triple(-8.6f, 3f, 5f)).forEachIndexed { i, (x, y, z) ->
@@ -1072,33 +1091,41 @@ object ChapterBuilders {
         // Mechanical Knight M12
         val kn = h.group(0f, 0f, -8f)
         h.box(1.6f, 0.4f, 1.6f, "#8F8F86", 0f, 0.2f, 0f, kn)
-        h.box(0.8f, 1.1f, 0.5f, "#8A8A82", 0f, 1.2f, 0f, kn)
-        h.box(0.4f, 0.4f, 0.4f, "#8A8A82", 0f, 2.0f, 0f, kn)
-        h.box(0.1f, 0.5f, 0.4f, "#6A6A62", 0f, 2.4f, 0f, kn)
-        listOf(-0.2f, 0.2f).forEach { x -> h.box(0.2f, 0.9f, 0.2f, "#7A7A72", x, 0.65f, 0f, kn) }
         val arR = h.group(0.55f, 1.7f, 0f, kn)
         val arL = h.group(-0.55f, 1.7f, 0f, kn)
-        h.box(0.18f, 0.8f, 0.18f, "#7A7A72", 0f, -0.4f, 0f, arR)
-        h.box(0.18f, 0.8f, 0.18f, "#7A7A72", 0f, -0.4f, 0f, arL)
+        if (h.addGlbProp("M12", 0f, 1.33f, 0f, 2.6f, 2.6f, 2.6f, rotDegY = 0f, parent = kn) == null) {
+            h.box(0.8f, 1.1f, 0.5f, "#8A8A82", 0f, 1.2f, 0f, kn)
+            h.box(0.4f, 0.4f, 0.4f, "#8A8A82", 0f, 2.0f, 0f, kn)
+            h.box(0.1f, 0.5f, 0.4f, "#6A6A62", 0f, 2.4f, 0f, kn)
+            listOf(-0.2f, 0.2f).forEach { x -> h.box(0.2f, 0.9f, 0.2f, "#7A7A72", x, 0.65f, 0f, kn) }
+            h.box(0.18f, 0.8f, 0.18f, "#7A7A72", 0f, -0.4f, 0f, arR)
+            h.box(0.18f, 0.8f, 0.18f, "#7A7A72", 0f, -0.4f, 0f, arL)
+        }
 
         // Armored vehicle M04
         val av = h.group(5f, 0f, 2f)
-        h.cone(1.5f, 1.3f, "#6A6A62", 0f, 0.95f, 0f, av)
-        h.cylinder(1.55f, 0.3f, "#5A5048", 0f, 0.15f, 0f, av)
-        for (k in 0 until 8) {
-            val a = k / 8f * (2f * PI.toFloat())
-            h.cylinder(0.1f, 0.6f, "#3A3632", cos(a) * 1.3f, 0.4f, sin(a) * 1.3f, av, rotDegX = sin(a) * 68f, rotDegZ = -cos(a) * 68f)
+        if (h.addGlbProp("M04", 0f, 1.27f, 0f, 3.1f, 3.1f, 3.1f, rotDegY = -90f, parent = av) == null) {
+            h.cone(1.5f, 1.3f, "#6A6A62", 0f, 0.95f, 0f, av)
+            h.cylinder(1.55f, 0.3f, "#5A5048", 0f, 0.15f, 0f, av)
+            for (k in 0 until 8) {
+                val a = k / 8f * (2f * PI.toFloat())
+                h.cylinder(0.1f, 0.6f, "#3A3632", cos(a) * 1.3f, 0.4f, sin(a) * 1.3f, av, rotDegX = sin(a) * 68f, rotDegZ = -cos(a) * 68f)
+            }
         }
 
         // Giant crossbow M05
         val cb = h.group(6f, 0f, -3f).apply {
             components[TransformComponent::class.java]?.setEulerAngles(EulerAngles(0f, -23f, 0f))
         }
-        h.box(1f, 0.2f, 3f, OAK, 0f, 0.7f, 0f, cb)
-        listOf(-0.6f, 0.6f).forEach { x -> h.cylinder(0.5f, 0.1f, "#5A4A38", x, 0.5f, 0.5f, cb, rotDegZ = 90f) }
-        h.box(3.4f, 0.15f, 0.15f, OAK, 0f, 1.2f, -1.2f, cb)
-        h.box(0.04f, 0.04f, 3.2f, "#E8E2D6", 0f, 1.2f, -1.1f, cb)
-        h.box(0.15f, 0.15f, 2.4f, OAK, 0f, 0.95f, 0.3f, cb)
+        if (h.addGlbProp("M05", 0f, 0.82f, 0f, 3.6f, 3.6f, 3.6f, rotDegY = 0f, parent = cb) == null) {
+            h.box(1f, 0.2f, 3f, OAK, 0f, 0.7f, 0f, cb)
+            listOf(-0.6f, 0.6f).forEach { x -> h.cylinder(0.5f, 0.1f, "#5A4A38", x, 0.5f, 0.5f, cb, rotDegZ = 90f) }
+            h.box(3.4f, 0.15f, 0.15f, OAK, 0f, 1.2f, -1.2f, cb)
+            h.box(0.04f, 0.04f, 3.2f, "#E8E2D6", 0f, 1.2f, -1.1f, cb)
+            h.box(0.15f, 0.15f, 2.4f, OAK, 0f, 0.95f, 0.3f, cb)
+        } else {
+            h.box(1.0f, 0.62f, 1.4f, OAK, 0f, 0.31f, 0f, cb)
+        }
 
         // Weapon rack
         for (k in 0 until 6) h.cylinder(0.04f, 3f, "#5A5048", 8.4f, 1.6f, -10f + k * 0.5f)
@@ -1109,11 +1136,13 @@ object ChapterBuilders {
         h.box(3.4f, 0.15f, 3.4f, OAK, 0f, 1f, 0f, ct)
         listOf(-1.4f, 1.4f).forEach { x -> listOf(-1.4f, 1.4f).forEach { z -> h.box(0.15f, 1f, 0.15f, OAK, x, 0.5f, z, ct) } }
         h.box(3.2f, 0.05f, 3.2f, "#CDC2A8", 0f, 1.1f, 0f, ct)
-        for (i in -1..1) for (j in -1..1) {
-            val bh = 0.35f + ((i + j + 4) % 3) * 0.12f
-            h.box(0.55f, bh, 0.55f, "#B9A98A", i * 0.9f, 1.12f + bh / 2f, j * 0.9f, ct)
-            h.box(0.6f, 0.06f, 0.6f, "#A9795E", i * 0.9f, 1.14f + bh, j * 0.9f, ct)
-            h.box(0.02f, 0.1f, 0.12f, "#2E2620", i * 0.9f + 0.28f, 1.2f + bh * 0.5f, j * 0.9f, ct)
+        if (h.addGlbProp("M14", 0f, 2.04f, 0f, 3.1f, 3.1f, 3.1f, rotDegY = 0f, parent = ct) == null) {
+            for (i in -1..1) for (j in -1..1) {
+                val bh = 0.35f + ((i + j + 4) % 3) * 0.12f
+                h.box(0.55f, bh, 0.55f, "#B9A98A", i * 0.9f, 1.12f + bh / 2f, j * 0.9f, ct)
+                h.box(0.6f, 0.06f, 0.6f, "#A9795E", i * 0.9f, 1.14f + bh, j * 0.9f, ct)
+                h.box(0.02f, 0.1f, 0.12f, "#2E2620", i * 0.9f + 0.28f, 1.2f + bh * 0.5f, j * 0.9f, ct)
+            }
         }
 
         // Letter desk S06
@@ -1125,10 +1154,10 @@ object ChapterBuilders {
         h.plane(1.1f, 0.8f, h.createLetterMaterial(), 0f, 1.12f, 0f, lt, rotDegX = -74f)
 
         val cecco = h.addCecco(2f, 8f)
-        h.addHotspot("lyre", "马头银琴", -5f, 2f, -4f, 0.9f)
-        h.addHotspot("letter", "桌上的信", 5f, 1.25f, -9f, 0.8f)
-        h.addHotspot("city", "理想城模型", 0f, 1.9f, 5f, 1.2f)
-        h.addHotspot("weapon", "弩炮与战车", 5.8f, 1.4f, -1f, 1.5f)
+        h.addHotspot("lyre", "马头银琴", -5f, 2f, -4f, 0.9f, labelOffsetY = 1.25f)
+        h.addHotspot("letter", "桌上的信", 5f, 1.25f, -9f, 0.8f, labelOffsetY = 0.75f)
+        h.addHotspot("city", "理想城模型", 0f, 1.9f, 5f, 1.2f, labelOffsetY = 1.45f)
+        h.addHotspot("weapon", "弩炮与战车", 5.8f, 1.4f, -1f, 1.5f, labelOffsetY = 1.55f)
 
         val nodes = listOf(
             TeleportNode("A", 0f, 10f, 0f, 4f, 2f, 8f, label = "理想城前"),
@@ -1270,44 +1299,50 @@ object ChapterBuilders {
 
         // Aerial Screw M01
         val sc = h.group(-6f, 5f, -6f)
-        for (k in 0 until 9) {
-            h.torus(1.8f - k * 0.12f, 0.07f, "#C9BFA6", 0f, k * 0.22f - 0.9f, 0f, sc, rotDegX = 90f, rotDegZ = k * 20f)
+        if (h.addGlbProp("M01", 0f, 0f, 0f, 3.6f, 3.6f, 3.6f, rotDegY = 0f, parent = sc) == null) {
+            for (k in 0 until 9) {
+                h.torus(1.8f - k * 0.12f, 0.07f, "#C9BFA6", 0f, k * 0.22f - 0.9f, 0f, sc, rotDegX = 90f, rotDegZ = k * 20f)
+            }
+            h.cylinder(0.08f, 2.4f, OAK, 0f, 0f, 0f, sc)
+            h.cylinder(0.9f, 0.2f, OAK, 0f, -1.3f, 0f, sc)
         }
-        h.cylinder(0.08f, 2.4f, OAK, 0f, 0f, 0f, sc)
-        h.cylinder(0.9f, 0.2f, OAK, 0f, -1.3f, 0f, sc)
         val sh = h.cylinder(1.8f, 0.02f, "#3A3632", -6f, 0.03f, -6f)
 
-        // Ornithopter M02 (wing bones align into bird silhouette when at node C)
+        // Ornithopter M02 (aligns toward player when standing at node C)
         data class WingBone(val entity: Entity, val mz: Float, val my: Float, val az: Float, var curZ: Float, var curY: Float)
         val op = h.group(0f, 6.5f, -9f)
-        h.box(0.5f, 0.4f, 1.6f, "#8A6A4A", 0f, 0f, 0f, op)
         val bones = mutableListOf<WingBone>()
-        listOf(-1, 1).forEach { sd ->
-            for (k in 0 until 5) {
-                val mz = ((k * 37 % 10) / 5f - 1f) * 60f + 12f
-                val my = ((k * 53 % 10) / 5f - 1f) * 45f
-                val az = sd * (6f + k * 10f)
-                val b = h.group(sd * 0.25f, 0f, -0.5f + k * 0.25f, op)
-                h.box(1.8f, 0.06f, 0.06f, OAK, sd * 0.9f, 0f, 0f, b)
-                bones.add(WingBone(b, mz, my, az, mz, my))
+        if (h.addGlbProp("M02", 0f, 0f, 0f, 3.6f, 3.6f, 3.6f, rotDegY = 0f, parent = op) == null) {
+            h.box(0.5f, 0.4f, 1.6f, "#8A6A4A", 0f, 0f, 0f, op)
+            listOf(-1, 1).forEach { sd ->
+                for (k in 0 until 5) {
+                    val mz = ((k * 37 % 10) / 5f - 1f) * 60f + 12f
+                    val my = ((k * 53 % 10) / 5f - 1f) * 45f
+                    val az = sd * (6f + k * 10f)
+                    val b = h.group(sd * 0.25f, 0f, -0.5f + k * 0.25f, op)
+                    h.box(1.8f, 0.06f, 0.06f, OAK, sd * 0.9f, 0f, 0f, b)
+                    bones.add(WingBone(b, mz, my, az, mz, my))
+                }
             }
         }
 
         // Parachute M03
         val pc = h.group(7f, 5.5f, -5f)
-        h.cone(1.5f, 1.4f, "#D6CCB4", 0f, 0.7f, 0f, pc, rotDegY = 45f)
-        listOf(1 to 1, 1 to -1, -1 to 1, -1 to -1).forEach { (a, b) ->
-            h.cylinder(0.015f, 2.2f, OAK, a * 0.5f, -0.8f, b * 0.5f, pc, rotDegX = b * 11f, rotDegZ = -a * 11f)
+        if (h.addGlbProp("M03", 0f, 0.1f, 0f, 3.6f, 3.6f, 3.6f, rotDegY = 0f, parent = pc) == null) {
+            h.cone(1.5f, 1.4f, "#D6CCB4", 0f, 0.7f, 0f, pc, rotDegY = 45f)
+            listOf(1 to 1, 1 to -1, -1 to 1, -1 to -1).forEach { (a, b) ->
+                h.cylinder(0.015f, 2.2f, OAK, a * 0.5f, -0.8f, b * 0.5f, pc, rotDegX = b * 11f, rotDegZ = -a * 11f)
+            }
+            h.sphere(0.12f, OAK, 0f, -1.9f, 0f, pc)
         }
-        h.sphere(0.12f, OAK, 0f, -1.9f, 0f, pc)
         h.box(0.4f, 0.25f, 0.02f, "#E8E2D6", 0f, -2.15f, 0.1f, pc)
 
         val cecco = h.addCecco(2f, 7f)
-        h.addHotspot("screw", "空气螺旋", -6f, 5f, -6f, 1.8f)
-        h.addHotspot("wing", "扑翼机", 0f, 6.5f, -9f, 2.0f)
-        h.addHotspot("chute", "降落伞绳结", 7f, 3.4f, -4.9f, 1.2f)
-        h.addHotspot("john", "施洗者约翰", 7f, 2.1f, 2.3f, 1.3f)
-        h.addHotspot("anne", "圣母子与圣安妮", -7f, 2.1f, 2.3f, 1.3f)
+        h.addHotspot("screw", "空气螺旋", -6f, 5f, -6f, 1.8f, labelOffsetY = -1.65f)
+        h.addHotspot("wing", "扑翼机", 0f, 6.5f, -9f, 2.0f, labelOffsetY = -1.75f)
+        h.addHotspot("chute", "降落伞绳结", 7f, 3.4f, -4.9f, 1.2f, labelOffsetY = -0.65f)
+        h.addHotspot("john", "施洗者约翰", 7f, 2.1f, 2.3f, 1.3f, labelOffsetY = 1.55f)
+        h.addHotspot("anne", "圣母子与圣安妮", -7f, 2.1f, 2.3f, 1.3f, labelOffsetY = 1.55f)
 
         val nodes = listOf(
             TeleportNode("A", 0f, 10f, 0f, -4f, 2f, 7f, label = "山顶入口"),
@@ -1464,21 +1499,22 @@ object ChapterBuilders {
             cloths.add(FinaleCloth(c, cPos, pw + 0.36f, ph + 0.36f))
         }
 
-        // M10 Wall Mechanism with 6 Discs
+        // M10 Wall Mechanism with 6 Interactive Discs
         val m10 = h.group(0f, 2.8f, -9.4f)
         h.box(7.2f, 4.8f, 0.2f, "#2E2620", 0f, 0f, -0.15f, m10)
+        val hasM10Glb = h.addGlbProp("M10", 0f, 0f, 0.02f, 1.0f, 4.5f, 7.6f, rotDegY = -90f, parent = m10) != null
         val needles = mutableListOf<Entity>()
         val targetDegs = FloatArray(6) { 0f }
         val curDegs = FloatArray(6) { 0f }
         val cols = listOf(-2.2f, 0f, 2.2f)
         val rodTilts = listOf(6f, -11f, 6f)
         cols.forEachIndexed { r, x ->
-            h.box(0.1f, 3.8f, 0.1f, OAK, x, 0f, 0f, m10, rotDegZ = rodTilts[r])
+            if (!hasM10Glb) h.box(0.1f, 3.8f, 0.1f, OAK, x, 0f, 0f, m10, rotDegZ = rodTilts[r])
             listOf(1.3f, -1.3f).forEachIndexed { j, y ->
                 val i = r * 2 + j
-                h.cylinder(0.65f, 0.12f, "#8A6A4A", x, y, 0.1f, m10, rotDegX = 90f)
-                h.plane(1.15f, 1.15f, h.createDiscFaceMaterial(DavinciCatalog.DISCS[i].glyph), x, y, 0.18f, m10)
-                val nd = h.group(x, y, 0.21f, m10)
+                h.cylinder(0.65f, 0.12f, "#8A6A4A", x, y, 0.26f, m10, rotDegX = 90f)
+                h.plane(1.15f, 1.15f, h.createDiscFaceMaterial(DavinciCatalog.DISCS[i].glyph), x, y, 0.34f, m10)
+                val nd = h.group(x, y, 0.37f, m10)
                 h.box(0.08f, 0.5f, 0.02f, "#5A2640", 0f, 0.25f, 0f, nd)
                 needles.add(nd)
             }
@@ -1493,10 +1529,18 @@ object ChapterBuilders {
         cols.forEachIndexed { r, x ->
             listOf(1.3f, -1.3f).forEachIndexed { j, y ->
                 val idx = r * 2 + j
-                h.addHotspot("d$idx", "转动圆盘 ${idx + 1}「${DavinciCatalog.DISCS[idx].glyph}」", x, 2.8f + y, -9.05f, 0.72f)
+                h.addHotspot(
+                    "d$idx",
+                    "转动圆盘 ${idx + 1}「${DavinciCatalog.DISCS[idx].glyph}」",
+                    x,
+                    2.8f + y,
+                    -9.00f,
+                    0.72f,
+                    labelOffsetY = if (j == 0) 0.92f else -0.92f,
+                )
             }
         }
-        h.addHotspot("bell", "铜钟", 0f, 5.9f, -6f, 1.0f)
+        h.addHotspot("bell", "铜钟", 0f, 5.9f, -6f, 1.0f, labelOffsetY = -1.05f)
 
         val nodes = listOf(
             TeleportNode("A", 0f, 6f, 0f, -9f, 3.2f, 2f, label = "圆盘机关前"),

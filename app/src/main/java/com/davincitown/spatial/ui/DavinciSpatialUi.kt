@@ -219,33 +219,53 @@ fun TopHudPanel(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Button(
-                onClick = { controller.openOverlay(OverlayTab.EVIDENCE) },
+                onClick = {
+                    controller.openOverlay(OverlayTab.EVIDENCE)
+                    controller.setHudExpanded(false)
+                },
                 modifier = Modifier.heightIn(min = 66.dp),
-                contentPadding = PaddingValues(horizontal = 22.dp, vertical = 12.dp),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                 colors = secondaryColors(),
             ) { Text("证据", style = PicoTheme.typography.bodyLarge.copy(fontSize = 24.sp, fontWeight = FontWeight.Bold)) }
             Button(
-                onClick = { controller.openOverlay(OverlayTab.CHAPTERS) },
+                onClick = {
+                    controller.openOverlay(OverlayTab.CHAPTERS)
+                    controller.setHudExpanded(false)
+                },
                 modifier = Modifier.heightIn(min = 66.dp),
-                contentPadding = PaddingValues(horizontal = 22.dp, vertical = 12.dp),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                 colors = secondaryColors(),
             ) { Text("章节", style = PicoTheme.typography.bodyLarge.copy(fontSize = 24.sp, fontWeight = FontWeight.Bold)) }
             Button(
-                onClick = { controller.openOverlay(OverlayTab.SETTINGS) },
+                onClick = {
+                    controller.openOverlay(OverlayTab.SETTINGS)
+                    controller.setHudExpanded(false)
+                },
                 modifier = Modifier.heightIn(min = 66.dp),
-                contentPadding = PaddingValues(horizontal = 22.dp, vertical = 12.dp),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                 colors = secondaryColors(),
             ) { Text("设置", style = PicoTheme.typography.bodyLarge.copy(fontSize = 24.sp, fontWeight = FontWeight.Bold)) }
             Button(
                 onClick = { quickExpanded = !quickExpanded },
                 modifier = Modifier.heightIn(min = 66.dp),
-                contentPadding = PaddingValues(horizontal = 22.dp, vertical = 12.dp),
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
                 colors = tertiaryColors(),
             ) {
                 Text(
-                    if (quickExpanded) "收起 ▲" else "快捷操作 ▼",
+                    if (quickExpanded) "快捷 ▲" else "快捷 ▼",
                     style = PicoTheme.typography.bodyLarge.copy(fontSize = 23.sp, fontWeight = FontWeight.Bold),
                 )
+            }
+            Button(
+                onClick = {
+                    quickExpanded = false
+                    controller.setHudExpanded(false)
+                },
+                modifier = Modifier.heightIn(min = 66.dp),
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
+                colors = tertiaryColors(),
+            ) {
+                Text("收起 ▾", style = PicoTheme.typography.bodyLarge.copy(fontSize = 23.sp, fontWeight = FontWeight.Bold))
             }
         }
 
@@ -281,7 +301,11 @@ fun TopHudPanel(
                 state.availableNodes.forEach { nodeId ->
                     val isCurrent = nodeId == state.currentNodeId
                     Button(
-                        onClick = { controller.teleportTo(nodeId) },
+                        onClick = {
+                            controller.teleportTo(nodeId)
+                            quickExpanded = false
+                            controller.setHudExpanded(false)
+                        },
                         modifier = Modifier.heightIn(min = 62.dp).widthIn(min = 80.dp),
                         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
                         colors = if (isCurrent) ButtonDefaults.buttonColors() else tertiaryColors(),
@@ -300,7 +324,11 @@ fun TopHudPanel(
                 Text("互动:", style = PicoTheme.typography.bodyLarge.copy(fontSize = 22.sp, fontWeight = FontWeight.Bold), color = SecondaryBtnText)
                 state.availableHotspots.forEach { item ->
                     Button(
-                        onClick = { controller.triggerHotspot(item.id) },
+                        onClick = {
+                            controller.triggerHotspot(item.id)
+                            quickExpanded = false
+                            controller.setHudExpanded(false)
+                        },
                         modifier = Modifier.heightIn(min = 62.dp),
                         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                         colors = secondaryColors(),
@@ -309,6 +337,35 @@ fun TopHudPanel(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+fun HudMiniButtonPanel(
+    state: GameUiState,
+    controller: DavinciGameController,
+) {
+    Box(
+        modifier = Modifier
+            .widthIn(min = 240.dp)
+            .heightIn(min = 88.dp)
+            .clip(RoundedCornerShape(44.dp))
+            .backgroundMaterial(true, Material.Regular)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Button(
+            onClick = { controller.setHudExpanded(true) },
+            modifier = Modifier.heightIn(min = 72.dp).widthIn(min = 216.dp),
+            contentPadding = PaddingValues(horizontal = 26.dp, vertical = 14.dp),
+            colors = secondaryColors(),
+        ) {
+            Text(
+                text = "☰ 工具栏 · ${state.progressText}",
+                maxLines = 1,
+                style = PicoTheme.typography.titleSmall.copy(fontSize = 24.sp, fontWeight = FontWeight.Bold),
+            )
         }
     }
 }

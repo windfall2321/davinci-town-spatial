@@ -11,6 +11,7 @@ import com.davincitown.spatial.domain.GamePhase
 import com.davincitown.spatial.interaction.DavinciGameController
 import com.davincitown.spatial.systems.DavinciAnimationSystem
 import com.davincitown.spatial.ui.ClueAndDiscPanel
+import com.davincitown.spatial.ui.HudMiniButtonPanel
 import com.davincitown.spatial.ui.ModalOverlayPanel
 import com.davincitown.spatial.ui.StartMenuPanel
 import com.davincitown.spatial.ui.SubtitlePanel
@@ -72,11 +73,20 @@ fun HomeStage() {
             }
             attachments.entity(id = "top_hud")?.apply {
                 components[TransformComponent::class.java]?.apply {
-                    setPosition(Vector3(-0.62f, 0.56f, -1.85f))
-                    setEulerAngles(EulerAngles(14f, 14f, 0f))
-                    setScaleVector(Vector3(1.50f, 1.50f, 1f))
+                    setPosition(Vector3(-0.92f, -0.24f, -1.68f))
+                    setEulerAngles(EulerAngles(-6f, 22f, 0f))
+                    setScaleVector(Vector3(1.45f, 1.45f, 1f))
                 }
-                enabled = (state.phase != GamePhase.MENU)
+                enabled = (state.phase != GamePhase.MENU && state.hudExpanded)
+                headAnchor.addChild(this)
+            }
+            attachments.entity(id = "hud_mini_btn")?.apply {
+                components[TransformComponent::class.java]?.apply {
+                    setPosition(Vector3(-0.96f, -0.44f, -1.48f))
+                    setEulerAngles(EulerAngles(-8f, 20f, 0f))
+                    setScaleVector(Vector3(1.45f, 1.45f, 1f))
+                }
+                enabled = (state.phase != GamePhase.MENU && !state.hudExpanded)
                 headAnchor.addChild(this)
             }
             attachments.entity(id = "subtitle_bar")?.apply {
@@ -108,7 +118,8 @@ fun HomeStage() {
         },
         update = { _, attachments ->
             attachments.entity(id = "start_menu")?.enabled = (state.phase == GamePhase.MENU)
-            attachments.entity(id = "top_hud")?.enabled = (state.phase != GamePhase.MENU)
+            attachments.entity(id = "top_hud")?.enabled = (state.phase != GamePhase.MENU && state.hudExpanded)
+            attachments.entity(id = "hud_mini_btn")?.enabled = (state.phase != GamePhase.MENU && !state.hudExpanded)
             attachments.entity(id = "subtitle_bar")?.enabled =
                 (state.subtitleText.isNotBlank() || state.toastText.isNotBlank())
             attachments.entity(id = "clue_panel")?.enabled =
@@ -122,6 +133,9 @@ fun HomeStage() {
             }
             AttachmentPanel(id = "top_hud") {
                 TopHudPanel(state = state, controller = controller)
+            }
+            AttachmentPanel(id = "hud_mini_btn") {
+                HudMiniButtonPanel(state = state, controller = controller)
             }
             AttachmentPanel(id = "subtitle_bar") {
                 SubtitlePanel(state = state)

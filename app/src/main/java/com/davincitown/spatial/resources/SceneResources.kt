@@ -75,6 +75,21 @@ class SharedSceneResources(private val context: Context) {
             "S04" to "asset://models/S04_workbench.glb",
             "S05" to "asset://models/S05_mortar_pigments.glb",
             "S06" to "asset://models/S06_writing_desk.glb",
+            "M01" to "asset://models/M01_aerial_screw.glb",
+            "M02" to "asset://models/M02_ornithopter.glb",
+            "M03" to "asset://models/M03_parachute.glb",
+            "M04" to "asset://models/M04_armored_car.glb",
+            "M05" to "asset://models/M05_giant_crossbow.glb",
+            "M06" to "asset://models/M06_self_propelled_cart.glb",
+            "M07" to "asset://models/M07_odometer_cart.glb",
+            "M08" to "asset://models/M08_archimedes_screw.glb",
+            "M09" to "asset://models/M09_gears.glb",
+            "M10" to "asset://models/M10_linkage.glb",
+            "M11" to "asset://models/M11_diving_suit.glb",
+            "M12" to "asset://models/M12_mechanical_knight.glb",
+            "M13" to "asset://models/M13_swing_bridge.glb",
+            "M14" to "asset://models/M14_ideal_city.glb",
+            "M15" to "asset://models/M15_horse_head_lyre.glb",
         )
         modelAssets.forEach { (id, uri) ->
             if (!glbTemplates.containsKey(id)) {

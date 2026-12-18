@@ -54,6 +54,7 @@ data class GameUiState(
     val progress: GameProgress = GameProgress(),
     val toastText: String = "",
     val tutorialHint: String = "",
+    val hudExpanded: Boolean = false,
     val currentNodeId: String = "A",
     val availableNodes: List<String> = emptyList(),
     val availableHotspots: List<HotspotButtonItem> = emptyList(),
@@ -95,6 +96,11 @@ class DavinciGameController(
 
     init {
         audio.setMasterVolume(uiState.settings.volume)
+        audio.startBgm()
+    }
+
+    fun setHudExpanded(expanded: Boolean) {
+        uiState = uiState.copy(hudExpanded = expanded)
     }
 
     fun bindWorldRoot(root: Entity) {
@@ -170,6 +176,7 @@ class DavinciGameController(
                 subtitleSpeaker = "",
                 subtitleText = "",
                 tutorialHint = "",
+                hudExpanded = false,
                 clueCards = emptyList(),
                 allEvidence = uiState.allEvidence.filter { it.chapterIndex != k },
                 overlayOpen = false,

@@ -28,6 +28,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.yield
 
 data class SubtitleLine(
@@ -108,12 +110,19 @@ class DavinciGameController(
         uiState = uiState.copy(hudExpanded = expanded)
     }
 
+    // Menu preview and an immediate chapter selection can overlap while GLBs load.
+    private val preloadMutex = Mutex()
+
+    private suspend fun preloadSceneAssets() = preloadMutex.withLock {
+        sharedResources.preloadPaintingBitmaps()
+        sharedResources.preloadGlbModels()
+    }
+
     fun bindWorldRoot(root: Entity) {
         worldRoot = root
         if (activeRuntime == null) {
             scope.launch {
-                sharedResources.preloadPaintingBitmaps()
-                sharedResources.preloadGlbModels()
+                preloadSceneAssets()
                 if (activeRuntime == null && worldRoot != null) {
                     previewPrologueBackdrop()
                 }
@@ -144,8 +153,7 @@ class DavinciGameController(
         uiState = uiState.copy(phase = GamePhase.PLAYING, overlayOpen = false)
         switchJob = scope.launch {
             yield()
-            sharedResources.preloadPaintingBitmaps()
-            sharedResources.preloadGlbModels()
+            preloadSceneAssets()
             cancelPendingTasks()
             chapterClueIds.clear()
 
@@ -417,6 +425,7 @@ class DavinciGameController(
             else -> posX to posZ
         }
         val clampedLiftY = liftY.coerceAtLeast(0f)
+        activeRuntime?.helper?.centerSky(Vector3(clampedX, clampedLiftY + 1.6f, clampedZ))
         val inv = DavinciCatalog.computeInverseWorldRootTransform(clampedX, clampedZ, lookX, lookZ, clampedLiftY, extraYawDeg)
         root.components[TransformComponent::class.java]?.apply {
             setPosition(Vector3(inv.posX, inv.posY, inv.posZ))

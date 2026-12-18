@@ -171,7 +171,9 @@ fun SceneBuildHelper.marbleStep(radius: Float, height: Float, y: Float, parent: 
 }
 
 // Match the semicircular top of the original painting, excluding its white scan margins.
-fun SceneBuildHelper.archedPainting(width: Float, height: Float, x: Float, y: Float, z: Float) {
+fun SceneBuildHelper.archedPainting(
+    width: Float, height: Float, material: Material, y: Float, z: Float, parent: Entity,
+): Entity {
     val radius = width / 2f
     val bottom = -height / 2f
     val points = mutableListOf<Vector3>()
@@ -191,6 +193,35 @@ fun SceneBuildHelper.archedPainting(width: Float, height: Float, x: Float, y: Fl
     }
     val mesh = MeshModel(points, indices, points.map { Vector3(0f, 0f, 1f) }, emptyList(), uv)
     val bounds = BoundingBox(Vector3(0f, 0f, 0f), Vector3(radius, height / 2f, 0.01f))
-    addMesh(MeshResource.createWithMeshModel(mesh, bounds, "rocks_arch"),
-        loadPaintingMaterial("rocks"), x, y, z, rotDegY = -90f)
+    return addMesh(MeshResource.createWithMeshModel(mesh, bounds, "rocks_arch"),
+        material, 0f, y, z, parent)
+}
+
+// Equirectangular panorama: the horizon must stay at v=0.5 for every azimuth.
+// Duplicate the seam vertices so no triangle interpolates across the whole texture.
+fun panoramaMesh(): MeshResource {
+    val columns = 96
+    val rows = 48
+    val points = mutableListOf<Vector3>()
+    val uv = mutableListOf<Vector2>()
+    val indices = mutableListOf<Int>()
+    for (row in 0..rows) {
+        val v = row.toFloat() / rows
+        val latitude = (v - 0.5f) * PI
+        val radius = cos(latitude).toFloat()
+        for (column in 0..columns) {
+            val u = column.toFloat() / columns
+            val angle = (u - 0.5f) * 2 * PI
+            val i = points.size
+            points.add(Vector3(radius * sin(angle).toFloat(), sin(latitude).toFloat(), -radius * cos(angle).toFloat()))
+            uv.add(Vector2(u, v))
+            if (row == 0 || column == 0) continue
+            val below = i - columns - 1
+            if (row > 1) indices.addAll(listOf(below - 1, below, i))
+            if (row < rows) indices.addAll(listOf(below - 1, i, i - 1))
+        }
+    }
+    val normals = points.map { Vector3(-it.x, -it.y, -it.z) }
+    val bounds = BoundingBox(Vector3(0f, 0f, 0f), Vector3(1f, 1f, 1f))
+    return MeshResource.createWithMeshModel(MeshModel(points, indices, normals, emptyList(), uv), bounds, "panorama")
 }

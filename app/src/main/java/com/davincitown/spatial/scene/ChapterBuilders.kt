@@ -1,6 +1,5 @@
 package com.davincitown.spatial.scene
 
-import com.davincitown.spatial.resources.archedPainting
 import com.davincitown.spatial.resources.marbleStep
 import com.davincitown.spatial.resources.ridge
 import com.davincitown.spatial.resources.surface
@@ -28,7 +27,6 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.min
-import kotlin.math.sign
 import kotlin.math.sin
 
 interface ChapterHost {
@@ -1099,16 +1097,15 @@ object ChapterBuilders {
         // Mechanical Knight M12
         val kn = h.group(0f, 0f, -8f)
         h.box(1.6f, 0.4f, 1.6f, "#8F8F86", 0f, 0.2f, 0f, kn)
-        val arR = h.group(0.55f, 1.7f, 0f, kn)
-        val arL = h.group(-0.55f, 1.7f, 0f, kn)
-        if (h.addGlbProp("M12", 0f, 1.33f, 0f, 2.6f, 2.6f, 2.6f, rotDegY = 0f, parent = kn) == null) {
-            h.box(0.8f, 1.1f, 0.5f, "#8A8A82", 0f, 1.2f, 0f, kn)
-            h.box(0.4f, 0.4f, 0.4f, "#8A8A82", 0f, 2.0f, 0f, kn)
-            h.box(0.1f, 0.5f, 0.4f, "#6A6A62", 0f, 2.4f, 0f, kn)
-            listOf(-0.2f, 0.2f).forEach { x -> h.box(0.2f, 0.9f, 0.2f, "#7A7A72", x, 0.65f, 0f, kn) }
-            h.box(0.18f, 0.8f, 0.18f, "#7A7A72", 0f, -0.4f, 0f, arR)
-            h.box(0.18f, 0.8f, 0.18f, "#7A7A72", 0f, -0.4f, 0f, arL)
+        // M12 parts share the original model origin. Counter-offset each shoulder pivot.
+        h.exhibit("M12_body", 3.4f, kn, 1.61f, -90f, z = 0.35f)
+        fun shoulder(part: String, x: Float): Entity {
+            val pivot = h.group(x, 2.2f, 0f, kn)
+            h.exhibit(part, 3.4f, pivot, -0.59f, -90f, -x, 0.35f)
+            return pivot
         }
+        val arR = shoulder("M12_right", 0.34f)
+        val arL = shoulder("M12_left", -0.34f)
 
         // Armored vehicle M04
         h.shadow(5f, 0.014f, 2f, 4f, 4f)
@@ -1408,6 +1405,10 @@ object ChapterBuilders {
             },
             onNodeArrived = { nodeId ->
                 platformY = 0f
+                pf.components[TransformComponent::class.java]?.setPosition(Vector3(0f, 0f, -3f))
+                liftMarker.hitEntity.components[TransformComponent::class.java]?.setPosition(
+                    Vector3(0f, liftMarker.node.ringY + 0.009f, -3f),
+                )
                 host.setCameraLift(0f)
                 if (seen.add(nodeId)) {
                     when (nodeId) {
@@ -1446,9 +1447,11 @@ object ChapterBuilders {
                 // In VR Stage, avoid involuntary vertical lift when comfortMode is enabled
                 val atPlatform = runtimeRef?.currentNodeId == "E" && !host.settings.comfortMode
                 val targetY = if (atPlatform) 2.2f else 0f
-                if (abs(platformY - targetY) > 0.01f) {
-                    platformY += sign(targetY - platformY) * dt * 0.65f
-                    liftMarker.hitEntity.components[TransformComponent::class.java]?.setPosition(Vector3(0f, platformY + 0.589f, -3f))
+                if (platformY != targetY) {
+                    val step = dt * 0.65f
+                    platformY += (targetY - platformY).coerceIn(-step, step)
+                    host.setCameraLift(platformY)
+                    liftMarker.hitEntity.components[TransformComponent::class.java]?.setPosition(Vector3(0f, platformY + liftMarker.node.ringY + 0.009f, -3f))
                     pf.components[TransformComponent::class.java]?.setPosition(Vector3(0f, platformY, -3f))
                 }
             },

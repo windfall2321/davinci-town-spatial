@@ -87,7 +87,6 @@ class SharedSceneResources(private val context: Context) {
             "M09" to "asset://models/M09_gears.glb",
             "M10" to "asset://models/M10_linkage.glb",
             "M11" to "asset://models/M11_diving_suit.glb",
-            "M12" to "asset://models/M12_mechanical_knight.glb",
             "M13" to "asset://models/M13_swing_bridge.glb",
             "M14" to "asset://models/M14_ideal_city.glb",
             "M15" to "asset://models/M15_horse_head_lyre.glb",
@@ -405,12 +404,18 @@ class SceneBuildHelper(
         }
     }
 
+    private var sky: Entity? = null
+
+    fun centerSky(position: Vector3) {
+        sky?.components[TransformComponent::class.java]?.setPosition(position)
+    }
+
     fun skyDome(hex: String, outdoor: Boolean): Entity = addMesh(
-        shared.unitSphere,
+        if (outdoor) panoramaMesh() else shared.unitSphere,
         if (outdoor) environment.material("sky") else unlit(hex, doubleSided = true),
         0f, 0f, 0f,
         scaleX = 140f, scaleY = 140f, scaleZ = 140f,
-    )
+    ).also { sky = it }
 
     private fun buildingMaterial(hex: String, roughness: Float): Material = when (hex) {
         "#A9A89A", "#8F8F86", "#B9B8A8", "#CDC2A8", "#C9BFA6" -> environment.material("marble")
@@ -635,9 +640,13 @@ class SceneBuildHelper(
             val paintY = if (isArch) -targetH * 0.02f else 0f
             // Positioned flush in front of the recessed backing board, well behind the raised front molding (+0.074..0.080m)
             val paintZ = if (isArch) 0.046f else 0.018f
-            plane(paintW, paintH, loadPaintingMaterial(key, tintHex), 0f, paintY, paintZ, holder).apply {
-                setName("Painting_Texture_$key")
+            val material = loadPaintingMaterial(key, tintHex)
+            val painting = if (isArch) {
+                archedPainting(paintW, paintH, material, paintY, paintZ, holder)
+            } else {
+                plane(paintW, paintH, material, 0f, paintY, paintZ, holder)
             }
+            painting.setName("Painting_Texture_$key")
         } else {
             box(w + 0.3f, h + 0.3f, 0.1f, "#7A6045", 0f, 0f, 0f, holder)
             plane(w, h, loadPaintingMaterial(key, tintHex), 0f, 0f, 0.06f, holder)

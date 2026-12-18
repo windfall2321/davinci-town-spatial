@@ -14,6 +14,8 @@ import com.davincitown.spatial.domain.OverlayTab
 import com.davincitown.spatial.resources.SharedSceneResources
 import com.davincitown.spatial.scene.ChapterBuilders
 import com.davincitown.spatial.scene.ChapterHost
+import com.davincitown.spatial.domain.TeleportNode
+import com.davincitown.spatial.domain.explorationGuide
 import com.davincitown.spatial.scene.ChapterRuntime
 import com.pico.spatial.core.ecs.Entity
 import com.pico.spatial.core.ecs.TransformComponent
@@ -53,11 +55,12 @@ data class GameUiState(
     val settings: GameSettings = GameSettings(),
     val progress: GameProgress = GameProgress(),
     val toastText: String = "",
-    val tutorialHint: String = "",
     val currentNodeId: String = "A",
-    val availableNodes: List<String> = emptyList(),
+    val availableNodes: List<TeleportNode> = emptyList(),
     val availableHotspots: List<HotspotButtonItem> = emptyList(),
-)
+) {
+    val guide = explorationGuide(chapterIndex, currentNodeId, clueCards)
+}
 
 class DavinciGameController(
     private val context: Context,
@@ -88,6 +91,7 @@ class DavinciGameController(
     private var switchJob: Job? = null
     private var generation = 0
     private val subtitleQueue = ArrayDeque<SubtitleLine>()
+    private var currentLine: SubtitleLine? = null
     private var subtitleJob: Job? = null
     private val delayedJobs = mutableListOf<Job>()
     private val chapterClueIds = mutableSetOf<String>()
@@ -167,12 +171,11 @@ class DavinciGameController(
                 progressText = if (k == 6) "圆盘 0/6" else "线索 0/3",
                 subtitleSpeaker = "",
                 subtitleText = "",
-                tutorialHint = "",
                 clueCards = emptyList(),
                 allEvidence = uiState.allEvidence.filter { it.chapterIndex != k },
                 overlayOpen = false,
                 currentNodeId = firstNode.id,
-                availableNodes = runtime.nodes.map { it.id },
+                availableNodes = runtime.nodes,
                 availableHotspots = runtime.hotspots.map { HotspotButtonItem(it.id, it.label) },
             )
 
@@ -207,6 +210,16 @@ class DavinciGameController(
         runtime.onNodeArrived(node.id)
     }
 
+    fun faceDestination() {
+        val runtime = activeRuntime ?: return
+        val node = runtime.nodes.firstOrNull { it.id == runtime.currentNodeId } ?: return
+        val destination = runtime.nodes.firstOrNull { it.id == uiState.guide.target } ?: return
+        val initial = DavinciCatalog.computeInverseWorldRootTransform(node.posX, node.posZ, node.lookX, node.lookZ)
+        val desired = DavinciCatalog.computeInverseWorldRootTransform(node.posX, node.posZ, destination.posX, destination.posZ)
+        extraYawDeg = initial.yawDeg - desired.yawDeg
+        applyWorldRootForNode(node.posX, node.posZ, node.lookX, node.lookZ, currentLiftY)
+    }
+
     /** Comfort VR snap-turn: +deltaDeg turns view left, -deltaDeg turns view right. */
     fun snapTurn(deltaDeg: Float) {
         val runtime = activeRuntime ?: return
@@ -221,6 +234,7 @@ class DavinciGameController(
     }
 
     fun handleEntityTap(entity: Entity?) {
+        if (uiState.phase != GamePhase.PLAYING || uiState.overlayOpen) return
         val target = entity ?: return
         val runtime = activeRuntime ?: return
         val hotspotId = runtime.lookupHotspotId(target)
@@ -236,22 +250,36 @@ class DavinciGameController(
 
     override fun say(speaker: String, text: String, durationMs: Long, action: (() -> Unit)?) {
         subtitleQueue.addLast(SubtitleLine(speaker, text, durationMs, action))
-        if (subtitleJob == null || subtitleJob?.isActive != true) {
-            pumpSubtitles(generation)
-        }
+        if (currentLine == null) advanceSubtitle()
     }
 
-    private fun pumpSubtitles(gen: Int) {
-        subtitleJob = scope.launch {
-            while (gen == generation && subtitleQueue.isNotEmpty()) {
-                val line = subtitleQueue.removeFirst()
-                line.action?.invoke()
-                uiState = uiState.copy(subtitleSpeaker = line.speaker, subtitleText = line.text)
-                delay((line.durationMs * uiState.settings.subtitleSpeed).toLong().coerceAtLeast(400L))
-                if (gen != generation) return@launch
-                uiState = uiState.copy(subtitleSpeaker = "", subtitleText = "")
-                delay(280L)
-            }
+    fun advanceSubtitle() {
+        subtitleJob?.cancel()
+        val line = if (subtitleQueue.isEmpty()) null else subtitleQueue.removeFirst()
+        currentLine = line
+        uiState = uiState.copy(subtitleSpeaker = line?.speaker.orEmpty(), subtitleText = line?.text.orEmpty())
+        line?.action?.invoke()
+        if (currentLine === line) scheduleSubtitle()
+    }
+
+    fun cycleSubtitleMode() {
+        val speed = when (uiState.settings.subtitleSpeed) {
+            0f -> 1f
+            1f -> 1.5f
+            1.5f -> 2f
+            else -> 0f
+        }
+        updateSettings { it.copy(subtitleSpeed = speed) }
+        scheduleSubtitle()
+    }
+
+    private fun scheduleSubtitle() {
+        subtitleJob?.cancel()
+        val line = currentLine ?: return
+        val speed = uiState.settings.subtitleSpeed
+        if (!uiState.overlayOpen && speed > 0f) subtitleJob = scope.launch {
+            delay((line.durationMs / speed).toLong().coerceAtLeast(400L))
+            if (currentLine === line) advanceSubtitle()
         }
     }
 
@@ -287,9 +315,6 @@ class DavinciGameController(
         uiState = uiState.copy(progressText = text)
     }
 
-    override fun setTutorialHint(hint: String) {
-        uiState = uiState.copy(tutorialHint = hint)
-    }
 
     override fun completeChapter(chapterIndex: Int) {
         if (chapterIndex != uiState.chapterIndex) return
@@ -340,11 +365,13 @@ class DavinciGameController(
     }
 
     fun openOverlay(tab: OverlayTab) {
+        subtitleJob?.cancel()
         uiState = uiState.copy(overlayOpen = true, overlayTab = tab)
     }
 
     fun closeOverlay() {
         uiState = uiState.copy(overlayOpen = false)
+        scheduleSubtitle()
     }
 
     fun updateSettings(transform: (GameSettings) -> GameSettings) {
@@ -382,6 +409,7 @@ class DavinciGameController(
     private fun cancelPendingTasks() {
         generation++
         subtitleQueue.clear()
+        currentLine = null
         subtitleJob?.cancel()
         subtitleJob = null
         delayedJobs.forEach { it.cancel() }
@@ -391,9 +419,10 @@ class DavinciGameController(
     private fun loadSettings(): GameSettings {
         return GameSettings(
             volume = prefs.getFloat("vol", 0.8f),
-            subtitleSpeed = prefs.getFloat("spd", 1.0f),
+            subtitleSpeed = prefs.getFloat("subtitlePlaybackRate", 0f),
             fontSizeSp = prefs.getFloat("fs", 19f),
             comfortMode = prefs.getBoolean("comfort", false),
+            tutorialFocus = prefs.getBoolean("tutorialFocus", true),
             showHints = prefs.getBoolean("hint", true),
             unlockAll = prefs.getBoolean("unlock", false),
         )
@@ -402,9 +431,10 @@ class DavinciGameController(
     private fun saveSettings(s: GameSettings) {
         prefs.edit()
             .putFloat("vol", s.volume)
-            .putFloat("spd", s.subtitleSpeed)
+            .putFloat("subtitlePlaybackRate", s.subtitleSpeed)
             .putFloat("fs", s.fontSizeSp)
             .putBoolean("comfort", s.comfortMode)
+            .putBoolean("tutorialFocus", s.tutorialFocus)
             .putBoolean("hint", s.showHints)
             .putBoolean("unlock", s.unlockAll)
             .apply()

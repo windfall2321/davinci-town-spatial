@@ -20,12 +20,20 @@ class DavinciAnimationSystem : System() {
         val settings = controller.uiState.settings
         val curNode = runtime.nodes.firstOrNull { it.id == runtime.currentNodeId }
 
+        val state = controller.uiState
+        val focus = if (settings.tutorialFocus && runtime.chapterIndex == 0 &&
+            state.phase == com.davincitown.spatial.domain.GamePhase.PLAYING) {
+            state.guide.target
+        } else null
+        runtime.helper.focusTutorial(focus)
+
         // Pulse golden hotspot spheres & billboard 3D labels toward the player's current node
         val pulseScale = 1f + sin(elapsed * 4f) * 0.22f
         runtime.hotspots.forEach { entry ->
-            entry.pulseEntity.enabled = settings.showHints
-            entry.labelEntity.enabled = settings.showHints
-            if (settings.showHints) {
+            val visible = if (focus == null) settings.showHints else entry.id == focus
+            entry.pulseEntity.enabled = visible
+            entry.labelEntity.enabled = visible
+            if (visible) {
                 entry.pulseEntity.components[TransformComponent::class.java]?.setScaleVector(
                     Vector3(pulseScale, pulseScale, pulseScale),
                 )
@@ -42,6 +50,9 @@ class DavinciAnimationSystem : System() {
         // Billboard teleport ring labels toward the player
         if (curNode != null) {
             runtime.teleportRings.forEach { entry ->
+                if (runtime.chapterIndex == 0) {
+                    entry.hitEntity.enabled = entry.node.id != curNode.id && (focus == null || focus == entry.node.id)
+                }
                 if (entry.hitEntity.enabled) {
                     val yawDeg = Math.toDegrees(
                         atan2((curNode.posX - entry.node.posX).toDouble(), (curNode.posZ - entry.node.posZ).toDouble()),

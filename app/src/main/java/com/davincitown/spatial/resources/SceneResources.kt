@@ -50,6 +50,7 @@ data class TeleportRingEntry(
  * Shared unit primitives, cached bright Tuscan PBR/Unlit materials, and cached painting textures.
  */
 class SharedSceneResources(private val context: Context) {
+    val environment = Environment(context)
     val unitBox: MeshResource = MeshResource.createBox(Vector3(1f, 1f, 1f), 0f).apply { toGlobal() }
     val unitSphere: MeshResource = MeshResource.createSphere(1f).apply { toGlobal() }
     val unitCylinder: MeshResource = MeshResource.createCylinder(1f, 1f).apply { toGlobal() }
@@ -141,6 +142,7 @@ class SharedSceneResources(private val context: Context) {
     }
 
     fun release() {
+        environment.release()
         synchronized(decodedBitmaps) {
             decodedBitmaps.values.forEach { it.recycle() }
             decodedBitmaps.clear()
@@ -167,6 +169,19 @@ class SceneBuildHelper(
     private val shared: SharedSceneResources,
     val root: Entity,
 ) {
+    val environment get() = shared.environment
+    var tutorialRope: Entity? = null
+    private var ropeHighlighted = false
+
+    fun focusTutorial(target: String?) {
+        val rope = tutorialRope ?: return
+        val highlight = target == "rope"
+        if (highlight == ropeHighlighted) return
+        rope.components[ModelComponent::class.java]?.materials?.set(0,
+            if (highlight) unlit("#FFD466", doubleSided = true) else pbr("#7A6045"))
+        ropeHighlighted = highlight
+    }
+
     private val dynamicTextures = mutableListOf<TextureResource>()
 
     val entityToHotspotId = mutableMapOf<Entity, String>()
@@ -331,7 +346,8 @@ class SceneBuildHelper(
         scaleZ: Float = 1f,
     ): Entity {
         return Entity().apply {
-            components.set(ModelComponent(mesh, material))
+            val model = ModelComponent(mesh, material)
+            components.set(model)
             components[TransformComponent::class.java]?.apply {
                 setPosition(Vector3(x, y, z))
                 if (rotDegX != 0f || rotDegY != 0f || rotDegZ != 0f) {
@@ -345,12 +361,19 @@ class SceneBuildHelper(
         }
     }
 
-    fun skyDome(hex: String): Entity = addMesh(
+    fun skyDome(hex: String, outdoor: Boolean): Entity = addMesh(
         shared.unitSphere,
-        unlit(hex, doubleSided = true),
+        if (outdoor) environment.material("sky") else unlit(hex, doubleSided = true),
         0f, 0f, 0f,
         scaleX = 140f, scaleY = 140f, scaleZ = 140f,
     )
+
+    private fun buildingMaterial(hex: String, roughness: Float): Material = when (hex) {
+        "#A9A89A", "#8F8F86", "#B9B8A8", "#CDC2A8", "#C9BFA6" -> environment.material("marble")
+        "#D6CCB4" -> environment.material("white_plaster_02")
+        "#665444" -> environment.material("bark_willow")
+        else -> pbr(hex, roughness)
+    }
 
     fun box(
         w: Float,
@@ -367,7 +390,7 @@ class SceneBuildHelper(
         rotDegZ: Float = 0f,
     ): Entity = addMesh(
         shared.unitBox,
-        pbr(hex, roughness),
+        buildingMaterial(hex, roughness),
         x, y, z, parent, rotDegX, rotDegY, rotDegZ,
         scaleX = w, scaleY = h, scaleZ = d,
     )
@@ -386,7 +409,7 @@ class SceneBuildHelper(
         rotDegZ: Float = 0f,
     ): Entity = addMesh(
         shared.unitCylinder,
-        pbr(hex, roughness),
+        buildingMaterial(hex, roughness),
         x, y, z, parent, rotDegX, rotDegY, rotDegZ,
         scaleX = radius, scaleY = height, scaleZ = radius,
     )
@@ -464,21 +487,37 @@ class SceneBuildHelper(
     )
 
     fun addCecco(x: Float = 2f, z: Float = 6f): Entity {
-        val g = group(x, 0f, z)
-        cylinder(0.085f, 0.5f, "#7A6045", -0.12f, 0.25f, 0f, g)
-        cylinder(0.085f, 0.5f, "#7A6045", 0.12f, 0.25f, 0f, g)
-        cylinder(0.28f, 0.9f, "#66748A", 0f, 0.95f, 0f, g)
-        sphere(0.17f, "#B58A6A", 0f, 1.62f, 0f, g)
-        sphere(0.19f, "#8A6A4A", 0f, 1.68f, 0f, g, scaleY = 0.65f)
-        sphere(0.19f, "#5A4030", 0f, 1.58f, -0.05f, g)
-        return g
+        val anchor = group(x, 0f, z)
+        val guide = environment.loadModel("Cecco")
+        guide.components[TransformComponent::class.java]?.apply {
+            setScaleVector(Vector3(1.72f, 1.72f, 1.72f))
+            setPosition(Vector3(0f, 0.87f, 0f))
+            setEulerAngles(EulerAngles(0f, -90f, 0f))
+        }
+        anchor.addChild(guide)
+        return anchor
+    }
+
+    // Clones share the GLB mesh and texture resources for the lifetime of this chapter.
+    private val plants = mutableMapOf<String, Entity>()
+    fun plant(name: String, x: Float, y: Float, z: Float, scale: Float, yaw: Float) {
+        val model = plants[name]?.clone() ?: environment.loadModel(name).also { plants[name] = it }
+        model.components[TransformComponent::class.java]?.apply {
+            setPosition(Vector3(x, y, z))
+            setScaleVector(Vector3(scale, scale, scale))
+            setEulerAngles(EulerAngles(0f, yaw, 0f))
+        }
+        root.addChild(model)
     }
 
     /**
      * VR-adapted hotspot: visible golden orb + glowing outer halo + 3D floating label are ALL children
      * of the interactable hit entity, so HoverEffectComponent illuminates them immediately on ray hover!
      */
-    fun addHotspot(id: String, label: String, x: Float, y: Float, z: Float, radius: Float = 0.85f): HotspotEntry {
+    fun addHotspot(
+        id: String, label: String, x: Float, y: Float, z: Float, radius: Float = 0.85f,
+        markerX: Float = 0f, markerZ: Float = 0f,
+    ): HotspotEntry {
         val hitRadius = radius.coerceAtLeast(0.85f)
         val hit = Entity().apply {
             components[TransformComponent::class.java]?.setPosition(Vector3(x, y, z))
@@ -493,21 +532,21 @@ class SceneBuildHelper(
             root.addChild(this)
         }
         // Bright golden core + translucent halo as children of hit so HoverEffectComponent highlights them!
-        val pulseHolder = group(0f, 0f, 0f, hit)
+        val pulseHolder = group(markerX, 0f, markerZ, hit)
         val core = addMesh(
             shared.unitSphere,
             unlit("#FFD86B"),
             0f, 0f, 0f, pulseHolder,
-            scaleX = 0.22f, scaleY = 0.22f, scaleZ = 0.22f,
+            scaleX = 0.14f, scaleY = 0.14f, scaleZ = 0.14f,
         )
         val halo = addMesh(
             shared.unitSphere,
             unlit("#FFF0A6", opacity = 0.35f),
             0f, 0f, 0f, pulseHolder,
-            scaleX = 0.42f, scaleY = 0.42f, scaleZ = 0.42f,
+            scaleX = 0.25f, scaleY = 0.25f, scaleZ = 0.25f,
         )
         // Floating 3D Chinese label plaque above the orb (billboarded toward player in DavinciAnimationSystem)
-        val labelHolder = group(0f, 0.58f, 0f, hit)
+        val labelHolder = group(markerX, 0.58f, markerZ, hit)
         val labelPlane = plane(
             w = 1.45f,
             h = 0.38f,
@@ -526,17 +565,12 @@ class SceneBuildHelper(
         return entry
     }
 
-    /**
-     * High-visibility VR teleport beacon: large luminous gold ring + glowing floor disc + vertical beacon +
-     * big high-contrast destination sign so players can spot and tap teleport points effortlessly.
-     */
+    // The thin marker follows the floor, while the larger hit volume stays easy to select.
     fun addTeleportNodes(nodes: List<TeleportNode>) {
-        val ringMat = unlit("#FFE26A", doubleSided = true)
-        val discMat = unlit("#52B6FF", opacity = 0.42f, doubleSided = true)
-        val beamMat = unlit("#FFE26A", opacity = 0.25f, doubleSided = true)
+        val blue = unlit("#36B5FF", doubleSided = true)
         nodes.forEach { n ->
             val hit = Entity().apply {
-                components[TransformComponent::class.java]?.setPosition(Vector3(n.posX, n.ringY + 0.04f, n.posZ))
+                components[TransformComponent::class.java]?.setPosition(Vector3(n.posX, n.ringY + 0.009f, n.posZ))
                 components.set(
                     CollisionComponent(
                         collisionShape = listOf(ShapeResource.createBox(Vector3(2.2f, 1.4f, 2.2f))),
@@ -547,41 +581,24 @@ class SceneBuildHelper(
                 components.set(HoverEffectComponent())
                 root.addChild(this)
             }
-            val ring = addMesh(
-                shared.unitTorus,
-                ringMat,
-                0f, 0f, 0f, hit,
-                rotDegX = 90f,
-                scaleX = 0.88f, scaleY = 0.88f, scaleZ = 0.72f,
-            )
-            val disc = addMesh(
-                shared.unitCylinder,
-                discMat,
-                0f, 0.01f, 0f, hit,
-                scaleX = 0.78f, scaleY = 0.03f, scaleZ = 0.78f,
-            )
-            val beam = addMesh(
-                shared.unitCylinder,
-                beamMat,
-                0f, 0.42f, 0f, hit,
-                scaleX = 0.10f, scaleY = 0.82f, scaleZ = 0.10f,
+            val dot = addMesh(
+                shared.unitCylinder, blue, 0f, 0f, 0f, hit,
+                scaleX = 0.48f, scaleY = 0.006f, scaleZ = 0.48f,
             )
             val destText = if (n.label.isNotBlank()) "➜ 移动到 ${n.label}" else "➜ 移动到此处 (${n.id})"
-            val labelHolder = group(0f, 1.05f, 0f, hit)
+            val labelHolder = group(0f, 0.83f, 0f, hit)
             val labelPlane = plane(
-                w = 2.25f,
-                h = 0.58f,
+                w = 1.92f,
+                h = 0.46f,
                 material = createLabelMaterial(destText, accentHex = "#5CC8FF", bgHex = "#F2132436"),
                 x = 0f, y = 0f, z = 0f,
                 parent = labelHolder,
             )
 
             entityToNodeId[hit] = n.id
-            entityToNodeId[ring] = n.id
-            entityToNodeId[disc] = n.id
-            entityToNodeId[beam] = n.id
+            entityToNodeId[dot] = n.id
             entityToNodeId[labelPlane] = n.id
-            teleportRings.add(TeleportRingEntry(n, ring, hit, labelHolder))
+            teleportRings.add(TeleportRingEntry(n, dot, hit, labelHolder))
         }
     }
 

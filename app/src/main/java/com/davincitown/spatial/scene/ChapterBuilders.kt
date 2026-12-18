@@ -1,5 +1,10 @@
 package com.davincitown.spatial.scene
 
+import com.davincitown.spatial.resources.archedPainting
+import com.davincitown.spatial.resources.marbleStep
+import com.davincitown.spatial.resources.ridge
+import com.davincitown.spatial.resources.surface
+import com.davincitown.spatial.resources.tufts
 import android.content.Context
 import com.davincitown.spatial.audio.ProceduralAudioEngine
 import com.davincitown.spatial.domain.DavinciCatalog
@@ -34,7 +39,6 @@ interface ChapterHost {
     fun collectClue(id: String, title: String, body: String, mirrorText: String? = null): Boolean
     fun addMirrorCard(title: String, mirrorText: String)
     fun setProgressText(text: String)
-    fun setTutorialHint(hint: String)
     fun completeChapter(chapterIndex: Int)
     fun requestChapterSwitch(chapterIndex: Int)
     fun setCameraLift(liftY: Float)
@@ -94,11 +98,31 @@ object ChapterBuilders {
         }
     }
 
+    private fun SceneBuildHelper.shadow(x: Float, y: Float, z: Float, width: Float, depth: Float) {
+        plane(width, depth, environment.material("shadow"), x, y, z, rotDegX = -90f)
+    }
+
+    private fun SceneBuildHelper.exhibit(
+        name: String, scale: Float, parent: Entity, y: Float = 0f,
+        yaw: Float = 0f, x: Float = 0f, z: Float = 0f,
+        dimensions: Vector3 = Vector3(scale, scale, scale),
+    ) {
+        val model = environment.loadModel(name)
+        model.components[TransformComponent::class.java]?.apply {
+            setScaleVector(dimensions)
+            setPosition(Vector3(x, y, z))
+            setEulerAngles(EulerAngles(0f, yaw, 0f))
+        }
+        parent.addChild(model)
+    }
+
     private fun addChapterBaseLighting(h: SceneBuildHelper, chapterIndex: Int) {
         // Bright Tuscan PBR lighting rig (sun + cool sky fill + warm ground bounce)
         val sunIntensity = when (chapterIndex) {
             2 -> 2.1f
             6 -> 1.8f
+            3, 4 -> 2.6f
+            5 -> 3.1f
             else -> 3.4f
         }
         val sun = Entity().apply {
@@ -118,7 +142,7 @@ object ChapterBuilders {
         }
         // Sky dome matching chapter atmosphere so Stage has a complete Tuscan backdrop
         val skyHex = DavinciCatalog.CHAPTERS.getOrNull(chapterIndex)?.bgHex ?: "#B7C6D2"
-        h.skyDome(skyHex)
+        h.skyDome(skyHex, chapterIndex in listOf(0, 1, 5))
         sun.enabled = true
         skyFill.enabled = true
         warmBounce.enabled = true
@@ -131,6 +155,10 @@ object ChapterBuilders {
 
         // Ground & river & bridge
         h.box(80f, 0.2f, 80f, "#CDC2A8", 0f, -0.1f, 0f)
+        h.surface("stone_floor", 80f, 80f, 0.006f)
+        h.surface("grass", 9f, 32f, 0.015f, -10f, -6f)
+        h.surface("grass", 6f, 12f, 0.015f, 8f, 10f)
+        h.tufts(0.015f, -8f to 3f, -7f to -4f, -9f to 6f, 7f to 7f, 8f to 9f)
         h.plane(5f, 80f, h.pbr("#9DB3C9", 0.4f, doubleSided = true), -18f, 0.03f, 0f, rotDegX = -90f)
         h.box(7f, 0.35f, 2.6f, "#CDC2A8", -18f, 0.7f, 10f)
         h.box(7f, 0.7f, 0.3f, "#CDC2A8", -18f, 1.2f, 8.8f)
@@ -142,37 +170,29 @@ object ChapterBuilders {
         h.box(2.2f, 2.6f, 0.15f, "#2E2620", 0f, 10f, -9.95f)
         val bell = h.group(0f, 10.9f, -9.8f)
         h.cylinder(0.45f, 0.9f, "#8A6A4A", 0f, -0.45f, 0f, bell)
-        h.cylinder(0.03f, 4.6f, OAK, 0f, 8.4f, -9.8f)
+        h.tutorialRope = h.cylinder(0.05f, 7f, OAK, 0f, 7.2f, -9.8f)
 
         // M10 niche
         h.box(1.8f, 2f, 0.12f, "#2E2620", 0f, 1.8f, -9.93f)
-        val m10 = h.group(0f, 1.8f, -9.8f)
-        listOf(-0.5f to 5f, 0f to -17f, 0.5f to 0f).forEach { (x, deg) ->
-            h.box(0.04f, 1.3f, 0.04f, OAK, x, 0f, 0f, m10, rotDegZ = deg)
-            listOf(0.55f, -0.55f).forEach { y ->
-                h.cylinder(0.2f, 0.04f, OAK, x, y, 0f, m10, rotDegX = 90f)
-            }
-        }
-        h.cylinder(0.14f, 0.2f, "#8A6A4A", 0f, -0.8f, 0f, m10)
+        val mechanism = h.group(0f, 1.8f, -9.52f)
+        h.exhibit("M10_linkage", 1.8f, mechanism, yaw = -90f)
 
         // Fountain & trees & hills
-        h.cylinder(1.65f, 0.5f, "#CDC2A8", 0f, 0.25f, 3f)
-        h.cylinder(1.4f, 0.04f, "#9DB3C9", 0f, 0.52f, 3f)
-        h.cylinder(0.2f, 1.3f, "#CDC2A8", 0f, 0.9f, 3f)
-        h.cylinder(0.42f, 0.2f, "#CDC2A8", 0f, 1.6f, 3f)
+        val fountain = h.group(-3.5f, 0f, 3f)
+        h.shadow(-3.5f, 0.012f, 3f, 4.5f, 4.5f)
+        h.marbleStep(1.65f, 0.5f, 0f, fountain)
+        h.cylinder(1.4f, 0.04f, "#9DB3C9", 0f, 0.52f, 0f, fountain)
+        h.cylinder(0.2f, 1.3f, "#CDC2A8", 0f, 0.9f, 0f, fountain)
+        h.cylinder(0.42f, 0.2f, "#CDC2A8", 0f, 1.6f, 0f, fountain)
         listOf(-9f to -4f, 9f to -6f, -8f to 3f, 8f to 8f, -14f to -12f, 14f to -14f).forEach { (x, z) ->
-            h.cylinder(0.25f, 2.4f, "#665444", x, 1.2f, z)
-            for (k in 0..3) {
-                h.sphere(1.2f, "#7A7E56", x + sin(k * 1.6f) * 0.9f, 3f + (k % 2) * 0.5f, z + cos(k * 1.6f) * 0.9f)
-            }
+            h.shadow(x, 0.019f, z, 4.5f, 3.8f)
+            h.plant("P01_olive", x, 0.01f, z, 1f, x * 23f)
         }
         listOf(-6f to -9f, 6f to -10f).forEach { (x, z) ->
-            h.cone(0.7f, 5f, "#5A6845", x, 2.5f, z)
+            h.plant("P02_cypress", x, 0.01f, z, 0.72f, z * 17f)
         }
-        for (i in 0 until 14) {
-            val a = i / 14f * (2f * PI.toFloat())
-            h.sphere(14f, "#9DB3C9", cos(a) * 95f, -6f, sin(a) * 95f, scaleY = 0.6f)
-        }
+        h.ridge(112f, 8f, "#96ABBC")
+        h.ridge(87f, 3f, "#718C85")
 
         // Painting Gallery (+X)
         h.box(0.4f, 5f, 14f, "#D6CCB4", 23f, 2.5f, 0f)
@@ -210,7 +230,7 @@ object ChapterBuilders {
 
         val cecco = h.addCecco(2.4f, 5.8f)
 
-        h.addHotspot("rope", "钟绳", 0f, 6.3f, -9.75f, 0.95f)
+        h.addHotspot("rope", "钟绳", 0f, 3.85f, -9.75f, 0.85f)
         h.addHotspot("case", "玻璃后的装置", 0f, 1.8f, -9.5f, 0.85f)
         h.addHotspot("page", "缺角手稿", 18f, 1.45f, 0f, 0.6f)
         DavinciCatalog.GALLERY_NAMES.forEachIndexed { i, name ->
@@ -221,9 +241,9 @@ object ChapterBuilders {
 
         val nodes = listOf(
             TeleportNode("A", 0f, 9f, 0f, -12f, 2.4f, 5.8f, label = "广场入口"),
-            TeleportNode("B", 0f, -6.5f, 0f, -12f, 2.2f, -5f, label = "钟楼下"),
+            TeleportNode("B", 0f, -2f, 0f, -12f, 2.2f, -5f, label = "钟楼下"),
             TeleportNode("C", -11f, 9f, -18f, 10f, -9.6f, 8f, label = "石桥边"),
-            TeleportNode("D", 14f, 0f, 23f, 0f, 16.4f, 2.4f, label = "挂画回廊"),
+            TeleportNode("D", 14f, 0f, 23f, 0f, 16.4f, 2.4f, ringY = 0.05f, label = "挂画回廊"),
         )
         h.addTeleportNodes(nodes)
 
@@ -242,8 +262,6 @@ object ChapterBuilders {
             c.enabled = k < 0.98f
         }
 
-        var foundRope = false
-        var foundCase = false
         return ChapterRuntime(
             chapterIndex = 0,
             root = h.root,
@@ -251,33 +269,20 @@ object ChapterBuilders {
             helper = h,
             nodes = nodes,
             onBegin = {
-                host.setTutorialHint("【新手教程 1/4 · 移动】先环顾广场，然后点击地面发光的「➜ 移动到 钟楼下」大圆环走过去！")
                 host.say("切科", "欢迎来到达芬奇镇新手教程！我是向导切科。", 3200L)
                 host.say("切科", "看，前面是钟楼，右边是挂画回廊，左边是老石桥。", 3000L)
                 host.say("旁白", "铛——", 1400L) { ringBell() }
-                host.say("切科", "咦，钟自己响了！先点地上发光的蓝金色【➜ 移动到 钟楼下】圆环，我们走近看看。", 4000L)
+                host.say("切科", "咦，钟自己响了！先点「钟楼下」路牌下的蓝色圆点，我们走近看看。", 4000L)
             },
             onHotspot = { id ->
                 when (id) {
                     "rope" -> if (host.collectClue("rope", "证据 1 · 钟绳", "钟响时，钟绳纹丝不动。")) {
-                        foundRope = true
-                        if (foundCase) {
-                            host.setTutorialHint("【新手教程 3/4 · 转头与探索】干得好！现在向右转身（或点左上「右转 ↷」），传送到「挂画回廊」查看「缺角手稿」！")
-                        } else {
-                            host.setTutorialHint("【新手教程 2/4 · 互动】已找到钟绳！再点击钟楼下方的金色光球「玻璃后的装置」。")
-                        }
                         host.say("旁白", "钟绳垂在半空。没有人在拉。")
                         host.say("切科", "哎，别盯着看。它自己的事。", 2500L)
                     } else {
                         host.say("旁白", "绳子一动不动。")
                     }
                     "case" -> if (host.collectClue("case", "证据 2 · 钟楼壁龛", "玻璃后：三列长杆、六枚圆盘、一只小钟。")) {
-                        foundCase = true
-                        if (foundRope) {
-                            host.setTutorialHint("【新手教程 3/4 · 转头与探索】干得好！现在向右转身（或点左上「右转 ↷」），传送到「挂画回廊」查看「缺角手稿」！")
-                        } else {
-                            host.setTutorialHint("【新手教程 2/4 · 互动】已查看壁龛！再抬头点击金色光球「钟绳」。")
-                        }
                         host.say("旁白", "长杆斜着交错。圆盘停在奇怪的角度上。")
                         host.say("切科", "那是老物件，锁了好多年。", 2500L)
                         host.say("切科", "……具体多少年，我也说不清。", 2500L)
@@ -306,11 +311,6 @@ object ChapterBuilders {
                 }
             },
             onNodeArrived = { nodeId ->
-                if (nodeId == "B" && !(foundRope && foundCase)) {
-                    host.setTutorialHint("【新手教程 2/4 · 互动】你已到达钟楼下！用射线点击金色光球「钟绳」与「玻璃后的装置」收集线索。")
-                } else if (nodeId == "D") {
-                    host.setTutorialHint("【新手教程 3/4 · 互动】点击回廊中央台上的金色光球「缺角手稿」，集齐最后一条线索！")
-                }
                 if (seen.add(nodeId)) {
                     when (nodeId) {
                         "B" -> host.say("切科", "很棒，成功传送到钟楼下了！抬头点点钟绳，再看看下面的壁龛。", 3200L)
@@ -326,7 +326,6 @@ object ChapterBuilders {
                 }
             },
             onFinale = {
-                host.setTutorialHint("【新手教程 4/4 · 完成】恭喜掌握传送、转头与线索探索！可以前往「第一章 · 刺柏与流水」了！")
                 host.say("旁白", "新手教程完成！第一幅画的灰布，滑落了一截。", 2800L) {
                     clothTargetK[0] = 0.4f
                     ringBell()
@@ -368,28 +367,34 @@ object ChapterBuilders {
 
         h.box(120f, 0.05f, 120f, "#7A7E56", 0f, -0.02f, 0f)
         h.box(26f, 0.1f, 22f, "#CDC2A8", 0f, 0.03f, -1f)
-        h.plane(7f, 120f, h.pbr("#9DB3C9", 0.3f, 0.9f, true), 18f, 0.06f, 0f, rotDegX = -90f)
-        for (i in 0 until 12) {
-            val a = i / 12f * (2f * PI.toFloat())
-            h.sphere(16f, "#9DB3C9", cos(a) * 100f, -8f, sin(a) * 100f, scaleY = 0.6f)
+        h.surface("grass", 120f, 120f, 0.012f)
+        h.surface("stone_floor", 26f, 22f, 0.086f, z = -1f)
+        for (side in listOf(-1f, 1f)) {
+            h.surface("grass", 9f, 7f, 0.095f, side * 7.5f, -4f)
+            h.surface("grass", 8f, 7f, 0.095f, side * 8f, 5f)
         }
+        h.tufts(0.095f, -6f to 4f, 8f to 3f, -9f to -3f, 6f to -5f, 10f to 7f)
+        h.plane(7f, 120f, h.pbr("#9DB3C9", 0.3f, 0.9f, true), 18f, 0.06f, 0f, rotDegX = -90f)
+        h.ridge(112f, 8f, "#96ABBC")
+        h.ridge(87f, 3f, "#718C85")
 
         // Gallery & Ginevra
         h.box(26f, 0.4f, 0.5f, "#D6CCB4", 0f, 4.4f, -11f)
         h.box(26f, 3.6f, 0.4f, "#D6CCB4", 0f, 1.8f, -11.4f)
         h.box(27f, 0.3f, 4f, "#A9795E", 0f, 4.8f, -9.2f)
-        listOf(-12f, -6f, 0f, 6f, 12f).forEach { x ->
+        listOf(-12f, -7f, -2.5f, 2.5f, 7f, 12f).forEach { x ->
             h.cylinder(0.38f, 4.4f, "#CDC2A8", x, 2.2f, -9f)
             h.sphere(0.45f, "#CDC2A8", x, 4.5f, -9f)
         }
         val gi = DavinciCatalog.PAINTINGS["ginevra"]!!
         val gh = 1.6f
         val gw = gh * gi.aspect
-        h.box(gw + 0.3f, gh + 0.3f, 0.1f, OAK, 0f, 2.2f, -11.1f)
-        h.plane(gw, gh, h.loadPaintingMaterial("ginevra", "#E8E2D6"), 0f, 2.2f, -11.03f)
+        h.exhibit("S01_ginevra", 2.08f, h.root, 2.2f, -90f, z = -11f, dimensions = Vector3(1f, 2.08f, 2.44f))
+        h.plane(gw, gh, h.loadPaintingMaterial("ginevra", "#E8E2D6"), 0f, 2.2f, -10.87f)
 
         // Fountain
-        h.cylinder(1.65f, 0.5f, "#CDC2A8", 0f, 0.3f, 0f)
+        h.shadow(-0.1f, 0.092f, 0f, 4.6f, 4.6f)
+        h.marbleStep(1.65f, 0.5f, 0.05f, h.root)
         h.cylinder(0.2f, 1.3f, "#CDC2A8", 0f, 0.9f, 0f)
         h.cylinder(0.42f, 0.2f, "#CDC2A8", 0f, 1.6f, 0f)
         val fw = h.cylinder(1.4f, 0.04f, "#9DB3C9", 0f, 0.56f, 0f).apply {
@@ -410,28 +415,21 @@ object ChapterBuilders {
 
         // Screw pump M08
         val pump = h.group(9f, 0f, 4.5f)
-        h.box(1.4f, 0.3f, 1.4f, OAK, 0f, 0.15f, 0f, pump)
-        h.cylinder(0.28f, 3f, OAK, 0f, 1.4f, 0f, pump, rotDegZ = 28f)
-        for (k in 0 until 7) {
-            h.torus(0.3f, 0.04f, "#A9795E", -0.65f + k * 0.22f, 0.5f + k * 0.4f, 0f, pump, rotDegY = 90f, rotDegZ = 28f)
-        }
+        h.exhibit("M08_archimedes_screw", 3.1f, pump, 1.13f, -90f)
         val crank = h.group(0.95f, 2.05f, 0f, pump)
         h.box(0.06f, 0.06f, 0.7f, "#2E2620", 0f, 0.3f, 0f, crank)
         h.sphere(0.09f, OAK, 0f, 0.65f, 0.12f, crank)
 
         // Revolving bridge M13
         val bt = h.group(11f, 0f, -1.5f)
-        h.box(1.6f, 0.8f, 0.9f, OAK, 0f, 0.4f, 0f, bt)
-        h.box(1.3f, 0.05f, 0.3f, "#CDC2A8", 0f, 0.84f, 0f, bt)
-        h.box(0.06f, 0.5f, 0.06f, OAK, -0.5f, 1.1f, 0f, bt)
-        h.box(0.06f, 0.5f, 0.06f, OAK, 0.5f, 1.1f, 0f, bt)
+        h.exhibit("M13_swing_bridge", 2.6f, bt, 0.7f, -90f)
         h.box(0.28f, 0.04f, 0.1f, "#A9795E", 0f, 1.0f, 0.28f, bt, rotDegZ = -23f)
 
         // Juniper (5 clusters on shore, 4 in reflection)
-        val jp = h.group(13.6f, 0f, -5f)
-        h.cylinder(0.16f, 1.6f, "#665444", 0f, 0.8f, 0f, jp)
         val branches = listOf(0f to 2.2f, 0.7f to 1.8f, -0.7f to 1.7f, 0.35f to 2.7f, -0.4f to 2.6f)
-        branches.forEach { (bx, by) -> h.sphere(0.55f, "#667048", bx, by, 0f, jp) }
+        branches.forEachIndexed { i, (offset, height) ->
+            h.plant("P03_juniper", 13.6f + offset, 0.01f, -5f + (i % 2) * 0.6f, height * 0.7f, i * 71f)
+        }
         val rf = h.group(15.4f, 0.09f, -5f)
         branches.take(4).forEach { (bx, by) ->
             h.sphere(0.5f, "#4A5538", by * 0.5f + 0.2f, 0f, bx * 0.8f, rf, opacity = 0.55f, scaleY = 0.06f)
@@ -439,24 +437,24 @@ object ChapterBuilders {
 
         // Olive & cypress trees
         listOf(-9f to -5f, 8f to -8f, -12f to 4f, -6f to 8f).forEach { (x, z) ->
-            h.cylinder(0.25f, 2.2f, "#665444", x, 1.1f, z)
-            for (k in 0..3) h.sphere(1.2f, "#76794F", x + sin(k * 1.6f) * 0.9f, 2.9f + (k % 2) * 0.4f, z + cos(k * 1.6f) * 0.9f)
+            h.shadow(x, 0.101f, z, 4.5f, 3.8f)
+            h.plant("P01_olive", x, 0.085f, z, 0.95f, z * 31f)
         }
         listOf(-14f to -8f, 14f to -9f, -4f to -12f).forEach { (x, z) ->
-            h.cone(0.7f, 5.5f, "#5A6845", x, 2.7f, z)
+            h.plant("P02_cypress", x, 0.01f, z, 0.76f, x * 13f)
         }
 
         val cecco = h.addCecco(2.5f, 6f)
         h.addHotspot("crank", "转动曲柄", 9.95f, 2.5f, 4.62f, 0.75f)
         h.addHotspot("reflect", "水里的树", 15.4f, 0.35f, -5f, 1.2f)
         h.addHotspot("cloth", "桥上的布条", 11f, 1.0f, -1.2f, 0.6f)
-        h.addHotspot("art", "墙上的画", 0f, 2.2f, -10.6f, 1.2f)
+        h.addHotspot("art", "墙上的画", 0.65f, 1.94f, -10.6f, 1.6f, markerX = 0.81f)
 
         val nodes = listOf(
-            TeleportNode("A", 0f, 9f, 0f, 0f, 2.5f, 6f, label = "庭院喷泉"),
-            TeleportNode("B", 6f, 6f, 9f, 4.5f, 4.2f, 3.8f, label = "抽水机"),
-            TeleportNode("C", 9.5f, -3.5f, 13.6f, -4f, 8.2f, -2.2f, label = "河岸刺柏"),
-            TeleportNode("D", 0f, -5f, 0f, -11f, 2f, -6.5f, label = "回廊画作"),
+            TeleportNode("A", 0f, 9f, 0f, 0f, 2.5f, 6f, ringY = 0.086f, label = "庭院喷泉"),
+            TeleportNode("B", 6f, 6f, 9f, 4.5f, 4.2f, 3.8f, ringY = 0.095f, label = "抽水机"),
+            TeleportNode("C", 9.5f, -3.5f, 13.6f, -4f, 8.2f, -2.2f, ringY = 0.095f, label = "河岸刺柏"),
+            TeleportNode("D", 0f, -5f, 0f, -11f, 2f, -6.5f, ringY = 0.086f, label = "回廊画作"),
         )
         h.addTeleportNodes(nodes)
 
@@ -555,9 +553,9 @@ object ChapterBuilders {
         var cz = 4f
         var tz = 4f
         val rk = "#8A7A66"
-        val ms = "#6A6B45"
 
         h.box(18f, 0.3f, 26f, "#8F8570", 0f, -0.15f, 2f)
+        h.surface("rocky_terrain_02", 18f, 26f, 0.006f, z = 2f)
         h.box(0.6f, 9f, 50f, rk, -9f, 3.5f, -8f)
         h.box(0.6f, 9f, 50f, rk, 9f, 3.5f, -8f)
         h.box(19f, 0.6f, 50f, "#6E6354", 0f, 7.3f, -8f)
@@ -572,11 +570,7 @@ object ChapterBuilders {
 
         // Rock pillars & stalactites
         listOf(-6f to 6f, 5.5f to 2f, -7f to -3f, 6.5f to -5f, -3f to -9.5f, 8f to 9f, -8f to 10f).forEachIndexed { i, (x, z) ->
-            val ph = 4f + (i % 3) * 1.4f
-            for (k in 0 until 4) {
-                h.cylinder(0.75f - k * 0.04f, ph / 4f, if (k % 2 == 1) rk else "#7A6A58", x, ph / 8f + k * ph / 4f, z)
-            }
-            h.sphere(0.7f, ms, x, ph + 0.1f, z, scaleY = 0.4f)
+            h.plant("P07_pillar", x, 0f, z, 1.2f + (i % 3) * 0.27f, i * 47f)
         }
         for (i in 0 until 7) {
             h.cone(0.25f, 1.8f - (i % 3) * 0.3f, rk, -8f + i * 2.5f, 6.3f, -4f - i * 3f, rotDegX = 180f)
@@ -584,21 +578,14 @@ object ChapterBuilders {
 
         // Odometer cart M07
         val cart = h.group(0f, 0f, 4f)
-        h.box(1.1f, 0.12f, 1.6f, OAK, 0f, 0.7f, 0f, cart)
+        h.exhibit("M07_odometer_cart", 1.7f, cart, 0.81f)
         val wheels = listOf(-0.6f, 0.6f).map { wx ->
             h.cylinder(0.4f, 0.08f, OAK, wx, 0.4f, 0f, cart, rotDegZ = 90f)
         }
-        h.box(0.08f, 1.2f, 0.08f, OAK, 0f, 1.3f, 0.7f, cart)
-        h.box(0.7f, 0.06f, 0.06f, OAK, 0f, 1.9f, 0.7f, cart)
-        h.cylinder(0.16f, 0.3f, "#A9795E", 0f, 0.95f, -0.3f, cart)
 
         // Diving suit M11
         val dv = h.group(-5f, 0f, -9.3f)
-        h.box(0.9f, 0.1f, 0.9f, OAK, 0f, 0.05f, 0f, dv)
-        h.cylinder(0.07f, 1.8f, OAK, 0f, 0.9f, 0f, dv)
-        h.cylinder(0.28f, 0.8f, OAK, 0f, 1.5f, 0f, dv)
-        h.sphere(0.2f, "#B58A6A", 0f, 2.1f, 0f, dv)
-        h.sphere(0.22f, "#665444", 0f, 2.14f, 0f, dv, scaleY = 0.65f)
+        h.exhibit("M11_diving_suit", 2.4f, dv, 1.26f, -90f)
         for (k in 0 until 8) {
             h.sphere(0.07f, "#8A6A4A", -0.3f - k * 0.4f, 0.5f + sin(k.toFloat()) * 0.08f, -0.6f - k * 0.2f, dv)
         }
@@ -606,22 +593,21 @@ object ChapterBuilders {
 
         // Narcissus & cloth bag
         val ng = h.group(4.5f, 0f, -8.2f)
-        for (k in 0 until 9) {
-            val a = k * 0.9f
-            h.cylinder(0.015f, 0.5f, "#76794F", cos(a) * 0.35f, 0.25f, sin(a) * 0.35f, ng)
-            h.sphere(0.07f, "#E8E2D6", cos(a) * 0.35f, 0.52f, sin(a) * 0.35f, ng)
+        for (k in 0 until 5) {
+            val a = k * 1.22f
+            h.plant("P05_narcissus", 4.5f + cos(a) * 0.4f, 0.05f, -8.2f + sin(a) * 0.4f, 1.45f, k * 57f)
         }
         h.box(0.3f, 0.2f, 0.2f, "#A9795E", 0.2f, 0.1f, 0.25f, ng)
-        for (k in 0 until 12) {
-            h.sphere(0.35f, ms, -7f + k * 1.3f, 0.15f, 3f - k * 1.1f, scaleY = 0.4f)
+        listOf(-6f to 4f, -5f to -6f, 4f to -7f, 6f to -3f).forEach { (x, z) ->
+            h.plant("P06_fern", x, 0.01f, z, 1.25f, x * 38f)
         }
 
         // Virgin of the Rocks painting
         val ri = DavinciCatalog.PAINTINGS["rocks"]!!
         val rh = 2f
         val rw = rh * ri.aspect
-        h.box(0.1f, rh + 0.3f, rw + 0.3f, OAK, 8.6f, 2f, -2f)
-        h.plane(rw, rh, h.loadPaintingMaterial("rocks"), 8.54f, 2f, -2f, rotDegY = -90f)
+        h.exhibit("S02_rocks", 2.7f, h.root, 2.1f, 180f, 8.45f, -2f)
+        h.archedPainting(rw, rh, 8.24f, 2f, -2f)
 
         val cecco = h.addCecco(1.8f, 8f)
         Entity().apply {
@@ -633,7 +619,7 @@ object ChapterBuilders {
         val cartHot = h.addHotspot("cart", "推一推小车", 0f, 1.5f, 3.3f, 0.9f)
         h.addHotspot("diver", "潜水装置", -5f, 1.5f, -9.3f, 1.0f)
         h.addHotspot("bag", "水仙丛里的布袋", 4.7f, 0.45f, -7.9f, 0.75f)
-        h.addHotspot("art", "岩壁上的画", 8.4f, 2f, -2f, 1.3f)
+        h.addHotspot("art", "岩壁上的画", 8.1f, 1.84f, -1.35f, 1.6f, markerZ = 0.8f)
 
         val nodes = listOf(
             TeleportNode("A", 0f, 11f, 0f, 0f, 1.8f, 8f, label = "洞口"),
@@ -735,6 +721,7 @@ object ChapterBuilders {
         var liftDeg = 0f
 
         h.box(18f, 0.2f, 22f, "#A9795E", 0f, -0.1f, 0f)
+        h.surface("wood_floor_deck", 18f, 22f, 0.006f)
         h.box(0.4f, 6f, 22f, "#D6CCB4", -9f, 3f, 0f)
         h.box(0.4f, 6f, 22f, "#D6CCB4", 9f, 3f, 0f)
         h.box(18f, 6f, 0.4f, "#D6CCB4", 0f, 3f, -11f)
@@ -751,9 +738,7 @@ object ChapterBuilders {
 
         // Easel & Mona Lisa
         val ea = h.group(0f, 0f, -6f)
-        listOf(-0.9f, 0.9f).forEach { x -> h.box(0.1f, 3.2f, 0.1f, OAK, x, 1.6f, 0f, ea) }
-        h.box(2f, 0.1f, 0.1f, OAK, 0f, 0.7f, 0.2f, ea)
-        h.box(0.1f, 2.6f, 0.1f, OAK, 0f, 1.3f, -0.5f, ea, rotDegX = 12f)
+        h.exhibit("S03_easel", 3.55f, ea, 1.78f, z = -0.48f)
         val mi = DavinciCatalog.PAINTINGS["mona"]!!
         val mh = 2f
         val mw = mh * mi.aspect
@@ -767,11 +752,10 @@ object ChapterBuilders {
 
         // Desk & mirrored notebook
         val dk = h.group(-5.5f, 0f, -5f)
-        h.box(2.2f, 0.12f, 1.2f, OAK, 0f, 1f, 0f, dk)
-        listOf(-1f, 1f).forEach { x -> h.box(0.1f, 1f, 1f, OAK, x, 0.5f, 0f, dk) }
+        h.exhibit("S06_desk", 2.2f, dk, 0.94f, -90f)
         val noteMirrorMat = h.createNoteMaterial(forward = false)
         val noteForwardMat = h.createNoteMaterial(forward = true)
-        val noteEntity = h.plane(1.2f, 0.89f, noteMirrorMat, 0f, 1.1f, 0f, dk, rotDegX = -68f)
+        val noteEntity = h.plane(1.2f, 0.89f, noteMirrorMat, 0f, 1.16f, 0.14f, dk, rotDegX = -82f)
         h.cylinder(0.04f, 0.5f, "#2E2620", 0.8f, 1.2f, 0.3f, dk)
 
         // Bronze mirror S14
@@ -779,26 +763,22 @@ object ChapterBuilders {
 
         // Self-propelled cart M06
         val cart = h.group(4f, 0f, 3f)
-        h.box(1f, 0.12f, 1.4f, OAK, 0f, 0.5f, 0f, cart)
+        h.exhibit("M06_self_propelled_cart", 1.55f, cart, 0.39f)
         val cartWheels = listOf(Triple(-0.5f, 0.3f, 0.4f), Triple(0.5f, 0.3f, 0.4f), Triple(0f, 0.3f, -0.5f)).map { (wx, wy, wz) ->
             h.cylinder(0.3f, 0.07f, OAK, wx, wy, wz, cart, rotDegZ = 90f)
         }
-        h.box(0.4f, 0.25f, 0.4f, "#8A8A82", 0f, 0.7f, 0f, cart)
-        h.box(0.05f, 0.5f, 0.05f, OAK, 0f, 0.9f, -0.6f, cart)
         h.torus(0.56f, 0.06f, "#E3B964", 4f, 0.06f, -3f, rotDegX = 90f)
 
         // Workbench & mortar
-        h.box(2.4f, 0.12f, 1.2f, OAK, 5f, 1f, -7.2f)
-        listOf(-1f, 1f).forEach { x -> h.box(0.1f, 1f, 1f, OAK, 5f + x, 0.5f, -7.2f) }
-        h.cylinder(0.22f, 0.2f, "#B9A98A", 4.5f, 1.16f, -7.2f)
-        listOf("#A9795E" to 5.1f, "#76794F" to 5.5f, "#9DB3C9" to 5.9f).forEach { (hex, x) ->
-            h.cylinder(0.11f, 0.22f, hex, x, 1.17f, -7.2f)
-        }
+        val bench = h.group(5f, 0f, -7.2f)
+        h.exhibit("S04_workbench", 1.6f, bench, 0.55f, -90f)
+        h.exhibit("S05_pigments", 0.77f, bench, 1.36f)
 
         // Gears M09
         val gr = h.group(-3.5f, 1.8f, 2f)
+        h.exhibit("M09_gears", 2f, gr, yaw = -90f)
         val gears = listOf(Triple(0f, 0f, 0.5f), Triple(0.62f, 0.45f, 0.35f), Triple(-0.5f, 0.5f, 0.3f)).map { (gx, gy, r) ->
-            h.cylinder(r, 0.08f, "#8A8A82", gx, gy, 0f, gr, rotDegX = 90f)
+            h.cylinder(r * 0.45f, 0.08f, "#8A8A82", gx, gy, 0.66f, gr, rotDegX = 90f)
         }
 
         val cecco = h.addCecco(2.5f, 6f)
@@ -935,6 +915,7 @@ object ChapterBuilders {
         var curArmL = 0f
 
         h.box(18f, 0.2f, 28f, "#8A8478", 0f, -0.1f, -1f)
+        h.surface("stone_floor", 18f, 28f, 0.006f, z = -1f)
         h.box(0.4f, 7f, 28f, "#A9A89A", -9f, 3.5f, -1f)
         h.box(0.4f, 7f, 28f, "#A9A89A", 9f, 3.5f, -1f)
         h.box(18f, 7f, 0.4f, "#A9A89A", 0f, 3.5f, -15f)
@@ -955,10 +936,7 @@ object ChapterBuilders {
 
         // Silver Lyre M15
         val ly = h.group(-5f, 2f, -4f)
-        h.box(0.5f, 0.9f, 0.4f, "#B9B8B0", 0f, 0f, 0f, ly, rotDegZ = 23f)
-        h.cone(0.22f, 0.7f, "#B9B8B0", 0.3f, -0.55f, 0f, ly, rotDegZ = -68f)
-        h.box(0.06f, 1.6f, 0.06f, OAK, -0.55f, 0.3f, 0f, ly)
-        for (k in 0 until 5) h.box(0.015f, 1.3f, 0.015f, "#E8E2D6", -0.4f + k * 0.12f, 0.15f, 0.2f, ly)
+        h.exhibit("M15_horse_head_lyre", 2f, ly, yaw = -90f)
 
         // Wall toys (bug fixed: i % 2 == 0)
         listOf(Triple(-8.6f, 2.4f, -9f), Triple(-8.6f, 3.2f, -6f), Triple(-8.6f, 2.2f, 2f), Triple(-8.6f, 3f, 5f)).forEachIndexed { i, (x, y, z) ->
@@ -972,33 +950,26 @@ object ChapterBuilders {
         // Mechanical Knight M12
         val kn = h.group(0f, 0f, -8f)
         h.box(1.6f, 0.4f, 1.6f, "#8F8F86", 0f, 0.2f, 0f, kn)
-        h.box(0.8f, 1.1f, 0.5f, "#8A8A82", 0f, 1.2f, 0f, kn)
-        h.box(0.4f, 0.4f, 0.4f, "#8A8A82", 0f, 2.0f, 0f, kn)
-        h.box(0.1f, 0.5f, 0.4f, "#6A6A62", 0f, 2.4f, 0f, kn)
-        listOf(-0.2f, 0.2f).forEach { x -> h.box(0.2f, 0.9f, 0.2f, "#7A7A72", x, 0.65f, 0f, kn) }
-        val arR = h.group(0.55f, 1.7f, 0f, kn)
-        val arL = h.group(-0.55f, 1.7f, 0f, kn)
-        h.box(0.18f, 0.8f, 0.18f, "#7A7A72", 0f, -0.4f, 0f, arR)
-        h.box(0.18f, 0.8f, 0.18f, "#7A7A72", 0f, -0.4f, 0f, arL)
+        // M12 parts share the original model origin. Counter-offset each shoulder pivot.
+        h.exhibit("M12_body", 3.4f, kn, 1.61f, -90f, z = 0.35f)
+        fun shoulder(part: String, x: Float): Entity {
+            val pivot = h.group(x, 2.2f, 0f, kn)
+            h.exhibit(part, 3.4f, pivot, -0.59f, -90f, -x, 0.35f)
+            return pivot
+        }
+        val arR = shoulder("M12_right", 0.34f)
+        val arL = shoulder("M12_left", -0.34f)
 
         // Armored vehicle M04
+        h.shadow(5f, 0.014f, 2f, 4f, 4f)
         val av = h.group(5f, 0f, 2f)
-        h.cone(1.5f, 1.3f, "#6A6A62", 0f, 0.95f, 0f, av)
-        h.cylinder(1.55f, 0.3f, "#5A5048", 0f, 0.15f, 0f, av)
-        for (k in 0 until 8) {
-            val a = k / 8f * (2f * PI.toFloat())
-            h.cylinder(0.1f, 0.6f, "#3A3632", cos(a) * 1.3f, 0.4f, sin(a) * 1.3f, av, rotDegX = sin(a) * 68f, rotDegZ = -cos(a) * 68f)
-        }
+        h.exhibit("M04_armored_car", 3.3f, av, 1.37f, -40f)
 
         // Giant crossbow M05
         val cb = h.group(6f, 0f, -3f).apply {
             components[TransformComponent::class.java]?.setEulerAngles(EulerAngles(0f, -23f, 0f))
         }
-        h.box(1f, 0.2f, 3f, OAK, 0f, 0.7f, 0f, cb)
-        listOf(-0.6f, 0.6f).forEach { x -> h.cylinder(0.5f, 0.1f, "#5A4A38", x, 0.5f, 0.5f, cb, rotDegZ = 90f) }
-        h.box(3.4f, 0.15f, 0.15f, OAK, 0f, 1.2f, -1.2f, cb)
-        h.box(0.04f, 0.04f, 3.2f, "#E8E2D6", 0f, 1.2f, -1.1f, cb)
-        h.box(0.15f, 0.15f, 2.4f, OAK, 0f, 0.95f, 0.3f, cb)
+        h.exhibit("M05_giant_crossbow", 3.9f, cb, 0.26f)
 
         // Weapon rack
         for (k in 0 until 6) h.cylinder(0.04f, 3f, "#5A5048", 8.4f, 1.6f, -10f + k * 0.5f)
@@ -1008,13 +979,7 @@ object ChapterBuilders {
         val ct = h.group(0f, 0f, 5f)
         h.box(3.4f, 0.15f, 3.4f, OAK, 0f, 1f, 0f, ct)
         listOf(-1.4f, 1.4f).forEach { x -> listOf(-1.4f, 1.4f).forEach { z -> h.box(0.15f, 1f, 0.15f, OAK, x, 0.5f, z, ct) } }
-        h.box(3.2f, 0.05f, 3.2f, "#CDC2A8", 0f, 1.1f, 0f, ct)
-        for (i in -1..1) for (j in -1..1) {
-            val bh = 0.35f + ((i + j + 4) % 3) * 0.12f
-            h.box(0.55f, bh, 0.55f, "#B9A98A", i * 0.9f, 1.12f + bh / 2f, j * 0.9f, ct)
-            h.box(0.6f, 0.06f, 0.6f, "#A9795E", i * 0.9f, 1.14f + bh, j * 0.9f, ct)
-            h.box(0.02f, 0.1f, 0.12f, "#2E2620", i * 0.9f + 0.28f, 1.2f + bh * 0.5f, j * 0.9f, ct)
-        }
+        h.exhibit("M14_ideal_city", 2.8f, ct, 1.6f, -90f)
 
         // Letter desk
         val lt = h.group(5f, 0f, -9f)
@@ -1031,7 +996,7 @@ object ChapterBuilders {
         val nodes = listOf(
             TeleportNode("A", 0f, 10f, 0f, 4f, 2f, 8f, label = "理想城前"),
             TeleportNode("B", -3.5f, -0.5f, -5f, -4f, -1.5f, -0.5f, label = "马头银琴"),
-            TeleportNode("C", 2f, -1f, 6f, -2f, 1.5f, -3f, label = "兵器区"),
+            TeleportNode("C", 2f, -1f, 6f, -2f, 1.5f, -3f, ringY = 0.03f, label = "兵器区"),
             TeleportNode("D", 2.5f, -6f, 5f, -9f, 1.2f, -4f, label = "书桌信件"),
         )
         h.addTeleportNodes(nodes)
@@ -1126,22 +1091,24 @@ object ChapterBuilders {
         var screwTargetSpeed = 35f
         var screwAngle = 0f
         var platformY = 0f
+        var wingYaw = 48f
 
         fun framedStele(key: String, x: Float, y: Float, z: Float, height: Float) {
             val meta = DavinciCatalog.PAINTINGS[key]!!
             val w = height * meta.aspect
+            h.shadow(x - 0.2f, 0.036f, z, 3.7f, 1.65f)
             h.box(2.4f, 3f, 0.4f, "#A9A89A", x, 1.5f, z)
             h.box(w + 0.2f, height + 0.2f, 0.08f, OAK, x, y, z + 0.22f)
             h.plane(w, height, h.loadPaintingMaterial(key, "#E8E2D6"), x, y, z + 0.27f)
         }
 
         h.cylinder(14f, 0.5f, "#A9A89A", 0f, -0.25f, 0f)
-        h.cylinder(12.5f, 0.04f, "#8F9468", 0f, 0.01f, 0f)
+        h.surface("grass", 25f, 25f, 0.03f, round = true)
+        h.tufts(0.03f, -3f to 7f, 3f to 7f, -5f to 4f, 5f to 4f, -8f to -2f,
+            8f to -2f, -3f to -6f, 3f to -6f, -9f to 6f, 0f to -10f)
         h.plane(500f, 500f, h.pbr("#7A7E56", 1f, doubleSided = true), 0f, -38f, -40f, rotDegX = -90f)
-        for (i in 0 until 14) {
-            val a = i / 14f * (2f * PI.toFloat())
-            h.sphere(30f, "#9DB3C9", cos(a) * 160f, -26f, sin(a) * 160f - 30f, scaleY = 0.7f)
-        }
+        h.ridge(112f, 8f, "#96ABBC")
+        h.ridge(87f, 3f, "#718C85")
         for (i in 0 until 30) {
             h.box(2f + (i % 3), 1.6f + (i % 4) * 0.5f, 2f, "#C9BFA6", -16f + (i % 6) * 5f, -37f, -50f - (i / 6) * 5f)
         }
@@ -1152,70 +1119,40 @@ object ChapterBuilders {
         framedStele("john", 7f, 2.1f, 2f, 1.8f)
         framedStele("anne", -7f, 2.1f, 2f, 1.8f)
 
-        // Lone tree
-        h.cylinder(0.38f, 3.2f, "#665444", -11f, 1.6f, 6f)
-        listOf(
-            floatArrayOf(0f, 4.4f, 0f, 2.1f),
-            floatArrayOf(1.3f, 3.8f, 0.4f, 1.5f),
-            floatArrayOf(-1.3f, 3.9f, -0.3f, 1.4f),
-        ).forEach { arr ->
-            h.sphere(arr[3], "#4F5A48", -11f + arr[0], arr[1], 6f + arr[2])
-        }
+        h.plant("P04_anne_tree", -10.5f, 0.03f, 5.5f, 1f, -32f)
 
         // Rising stone platform
         val pf = h.group(0f, 0f, -3f)
-        h.cylinder(2.45f, 0.5f, "#8F8F86", 0f, 0.25f, 0f, pf)
-        h.cylinder(1.8f, 0.08f, "#B9B8A8", 0f, 0.54f, 0f, pf)
+        h.shadow(-0.25f, 0.035f, -2.9f, 6.6f, 6.3f)
+        h.shadow(-6.6f, 0.036f, -5.6f, 4.2f, 3.7f)
+        h.shadow(-10.6f, 0.035f, 6f, 5.5f, 4f)
+        h.marbleStep(2.45f, 0.5f, 0f, pf)
+        h.marbleStep(1.8f, 0.08f, 0.5f, pf)
 
-        // Aerial Screw M01
-        val sc = h.group(-6f, 5f, -6f)
-        for (k in 0 until 9) {
-            h.torus(1.8f - k * 0.12f, 0.07f, "#C9BFA6", 0f, k * 0.22f - 0.9f, 0f, sc, rotDegX = 90f, rotDegZ = k * 20f)
-        }
-        h.cylinder(0.08f, 2.4f, OAK, 0f, 0f, 0f, sc)
-        h.cylinder(0.9f, 0.2f, OAK, 0f, -1.3f, 0f, sc)
-        val sh = h.cylinder(1.8f, 0.02f, "#3A3632", -6f, 0.03f, -6f)
-
-        // Ornithopter M02 (wing bones align into bird silhouette when at node C)
-        data class WingBone(val entity: Entity, val mz: Float, val my: Float, val az: Float, var curZ: Float, var curY: Float)
+        val sc = h.group(-6f, 3.4f, -6f)
+        h.exhibit("M01_aerial_screw", 4f, sc)
         val op = h.group(0f, 6.5f, -9f)
-        h.box(0.5f, 0.4f, 1.6f, "#8A6A4A", 0f, 0f, 0f, op)
-        val bones = mutableListOf<WingBone>()
-        listOf(-1, 1).forEach { sd ->
-            for (k in 0 until 5) {
-                val mz = ((k * 37 % 10) / 5f - 1f) * 60f + 12f
-                val my = ((k * 53 % 10) / 5f - 1f) * 45f
-                val az = sd * (6f + k * 10f)
-                val b = h.group(sd * 0.25f, 0f, -0.5f + k * 0.25f, op)
-                h.box(1.8f, 0.06f, 0.06f, OAK, sd * 0.9f, 0f, 0f, b)
-                bones.add(WingBone(b, mz, my, az, mz, my))
-            }
-        }
-
-        // Parachute M03
+        h.exhibit("M02_ornithopter", 5f, op)
         val pc = h.group(7f, 5.5f, -5f)
-        h.cone(1.5f, 1.4f, "#D6CCB4", 0f, 0.7f, 0f, pc, rotDegY = 45f)
-        listOf(1 to 1, 1 to -1, -1 to 1, -1 to -1).forEach { (a, b) ->
-            h.cylinder(0.015f, 2.2f, OAK, a * 0.5f, -0.8f, b * 0.5f, pc, rotDegX = b * 11f, rotDegZ = -a * 11f)
-        }
-        h.sphere(0.12f, OAK, 0f, -1.9f, 0f, pc)
+        h.exhibit("M03_parachute", 4.2f, pc)
         h.box(0.4f, 0.25f, 0.02f, "#E8E2D6", 0f, -2.15f, 0.1f, pc)
 
         val cecco = h.addCecco(2f, 7f)
-        h.addHotspot("screw", "空气螺旋", -6f, 5f, -6f, 1.8f)
+        h.addHotspot("screw", "空气螺旋", -6f, 3.4f, -6f, 1.8f)
         h.addHotspot("wing", "扑翼机", 0f, 6.5f, -9f, 2.0f)
         h.addHotspot("chute", "降落伞绳结", 7f, 3.4f, -4.9f, 1.2f)
         h.addHotspot("john", "施洗者约翰", 7f, 2.1f, 2.3f, 1.3f)
         h.addHotspot("anne", "圣母子与圣安妮", -7f, 2.1f, 2.3f, 1.3f)
 
         val nodes = listOf(
-            TeleportNode("A", 0f, 10f, 0f, -4f, 2f, 7f, label = "山顶入口"),
-            TeleportNode("B", -4f, 0f, -6f, -6f, -2f, -2f, label = "空气螺旋"),
-            TeleportNode("C", 0f, 2f, 0f, -9f, 2f, 0f, label = "扑翼机正前"),
-            TeleportNode("D", 5f, 0f, 7f, -5f, 3f, -2f, label = "降落伞下"),
+            TeleportNode("A", 0f, 10f, 0f, -4f, 2f, 7f, ringY = 0.03f, label = "山顶入口"),
+            TeleportNode("B", -4f, 0f, -6f, -6f, -2f, -2f, ringY = 0.03f, label = "空气螺旋"),
+            TeleportNode("C", 0f, 2f, 0f, -9f, 2f, 0f, ringY = 0.03f, label = "扑翼机正前"),
+            TeleportNode("D", 5f, 0f, 7f, -5f, 3f, -2f, ringY = 0.03f, label = "降落伞下"),
             TeleportNode("E", 0f, -3f, 0f, -9f, 2f, -3f, ringY = 0.58f, label = "升空石台"),
         )
         h.addTeleportNodes(nodes)
+        val liftMarker = h.teleportRings.first { it.node.id == "E" }
 
         var runtimeRef: ChapterRuntime? = null
         val runtime = ChapterRuntime(
@@ -1242,7 +1179,7 @@ object ChapterBuilders {
                     }
                     "wing" -> if (runtimeRef?.currentNodeId != "C") {
                         host.say("旁白", "从这里看，只是一堆散开的骨架。")
-                        host.say("切科", "换个位置试试，正对着它（移动到中间 C 点）。", 3000L)
+                        host.say("切科", "换个位置试试，正对着它（点「扑翼机正前」蓝点）。", 3000L)
                     } else if (host.collectClue("wing", "证据 2 · 扑翼机的翼骨", "站在正前方，散乱的翼骨合成一只鸟的剪影。")) {
                         host.say("旁白", "骨架在你面前，慢慢合成一只鸟。")
                         host.say("切科", "你看，鸟。", 2400L)
@@ -1291,24 +1228,21 @@ object ChapterBuilders {
                 screwSpeed += (screwTargetSpeed - screwSpeed) * min(1f, dt * 2f)
                 screwAngle += screwSpeed * dt
                 sc.components[TransformComponent::class.java]?.setEulerAngles(EulerAngles(0f, screwAngle, 0f))
-                sh.components[TransformComponent::class.java]?.setEulerAngles(EulerAngles(0f, -screwAngle, 0f))
+
                 op.components[TransformComponent::class.java]?.setPosition(Vector3(0f, 6.5f + sin(elapsed * 1.4f) * 0.08f, -9f))
                 pc.components[TransformComponent::class.java]?.setEulerAngles(EulerAngles(0f, 0f, sin(elapsed * 0.9f) * 2f))
 
                 val aligned = runtimeRef?.currentNodeId == "C"
-                bones.forEach { b ->
-                    val tz = if (aligned) b.az else b.mz
-                    val ty = if (aligned) 0f else b.my
-                    b.curZ += (tz - b.curZ) * min(1f, dt * 3.2f)
-                    b.curY += (ty - b.curY) * min(1f, dt * 3.2f)
-                    b.entity.components[TransformComponent::class.java]?.setEulerAngles(EulerAngles(0f, b.curY, b.curZ))
-                }
+                wingYaw += ((if (aligned) 0f else 48f) - wingYaw) * min(1f, dt * 3f)
+                val tilt = if (aligned) 0f else sin(elapsed) * 6f
+                op.components[TransformComponent::class.java]?.setEulerAngles(EulerAngles(0f, wingYaw, tilt))
 
                 // In VR Stage, avoid involuntary vertical lift when comfortMode is enabled
                 val atPlatform = runtimeRef?.currentNodeId == "E" && !host.settings.comfortMode
                 val targetY = if (atPlatform) 2.2f else 0f
                 if (abs(platformY - targetY) > 0.01f) {
                     platformY += sign(targetY - platformY) * dt * 0.65f
+                    liftMarker.hitEntity.components[TransformComponent::class.java]?.setPosition(Vector3(0f, platformY + 0.589f, -3f))
                     pf.components[TransformComponent::class.java]?.setPosition(Vector3(0f, platformY, -3f))
                 }
             },
@@ -1327,6 +1261,7 @@ object ChapterBuilders {
         var uncoverProgress = 0f
 
         h.box(18f, 0.2f, 20f, "#8A7258", 0f, -0.1f, 0f)
+        h.surface("wood_floor_deck", 18f, 20f, 0.006f)
         h.box(0.4f, 7f, 20f, "#D6CCB4", -9f, 3.5f, 0f)
         h.box(0.4f, 7f, 20f, "#D6CCB4", 9f, 3.5f, 0f)
         h.box(18f, 7f, 0.4f, "#CDC2A8", 0f, 3.5f, -10f)
